@@ -89,7 +89,7 @@
       var l = document.createElement("label"); l.className = "svc" + (S.picked.indexOf(s.code) >= 0 ? " on" : "");
       l.innerHTML = '<input type="checkbox"><div class="row"><div><b></b><small></small></div><span class="price"></span></div>';
       l.querySelector("b").textContent = (i + 1) + ". " + s.title;
-      l.querySelector("small").textContent = s.about + (s.visit ? " Нужен выезд специалиста." : "");
+      l.querySelector("small").textContent = s.about + (s.visit ? " Нужен выезд кадастрового инженера." : "");
       if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → кнопка в чат с ботом
         var w = document.createElement("a"); w.className = "write"; w.textContent = "Написать"; w.href = "#";
         w.onclick = function (e) { e.preventDefault(); e.stopPropagation(); writeUs(); };
@@ -110,7 +110,7 @@
     var b = $("to-obj"), n = S.picked.length;
     $("svc-list").classList.toggle("need", !n);
     var st = $("s-svc").querySelector(".steps"); if (st) st.innerHTML = stepsHtml(1);  // шагов 3 или 4 — смотря нужен ли выезд
-    b.disabled = !n; b.textContent = n ? "Далее — квартира · " + rub(total()) : "Отметьте услугу";
+    b.disabled = !n; b.textContent = n ? "Далее — " + (needsProject() ? "проект и квартира" : "квартира") + " · " + rub(total()) : "Отметьте услугу";
   }
   $("to-obj").onclick = function () {
     $("proj-box").classList.toggle("hidden", !needsProject());
