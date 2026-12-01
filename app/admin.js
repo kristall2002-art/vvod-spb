@@ -47,8 +47,8 @@
       var c = el("div", "card");
       var top = el("div", "top"); top.appendChild(el("div", "name", o.id + (o.test ? " (тест)" : "") + " · " + K.rub(o.price || 0)));
       top.appendChild(el("span", "chip " + (CHIP[o.status] || ""), o.status_ru)); c.appendChild(top);
-      var sub = [o.services_ru.join(", "), "🏠 " + (o.address || ""), o.visit_ru ? "📅 " + o.visit_ru : "", o.works ? "🔨 " + o.works : "",
-                 o.project ? "📐 Проект: " + (o.project === "yes" ? "есть" : "нет") : "", o.phone ? "📞 " + o.phone : "", o.email ? "✉️ " + o.email : "",
+      var sub = [o.services_ru.join(", "), "🏠 " + (o.address || ""), o.visit_ru ? "📅 " + o.visit_ru : "", o.project_code ? "📐 Проект " + o.project_code + (o.project_org ? " · " + o.project_org : "") : "",
+                 o.project_date ? "📅 Согласован " + K.ruDate(o.project_date) + (o.works_end ? ", работы окончены " + K.ruDate(o.works_end) : "") : "", o.phone ? "📞 " + o.phone : "", o.email ? "✉️ " + o.email : "",
                  "👤 " + (o.user_name || "") + (o.username ? " @" + o.username : "") + " · " + o.created_ru, o.photos ? "📎 файлов: " + o.photos : "", o.note ? "📝 " + o.note : ""]
                 .filter(Boolean).join("\n");
       c.appendChild(el("div", "sub", sub));

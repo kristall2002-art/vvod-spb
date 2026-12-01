@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ввод в эксплуатацию СПб</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <main id="app">
@@ -18,15 +18,24 @@
     <p>Документы для приёмки перепланировки квартиры в Петербурге, когда работы уже сделаны.</p>
   </div>
   <div class="steps"></div>
+  <div id="phone-box" class="pbox">
+    <div id="phone-ask">
+      <p class="muted">Чтобы нам было куда написать, поделитесь телефоном — одна кнопка.</p>
+      <button class="main pay" id="phone-share" type="button">📞 Поделиться телефоном</button>
+      <button class="link" id="phone-manual" type="button">Или написать номер вручную</button>
+      <div id="phone-row" class="hidden"><input type="tel" id="phone" class="field" placeholder="+7 9__ ___-__-__" autocomplete="tel"></div>
+    </div>
+    <div id="phone-have" class="hidden">📞 <b id="phone-val"></b> <button class="link" id="phone-change" type="button">изменить</button></div>
+  </div>
   <h2>Что заказать?</h2>
   <p class="muted">Отметьте нужное. Оплата одна на всё.</p>
   <div id="svc-list" class="list"></div>
   <div id="my-box" class="hidden"><h2>Ваши заказы</h2><div id="my-list" class="list"></div></div>
   <button class="link" id="how-btn" type="button">Как это работает</button>
-  <div id="how" class="note hidden">1. Отмечаете услуги, пишете адрес и что сделано в квартире, при желании прикладываете фото.
-2. Для пакета документов и переобмера выбираете день и время выезда специалиста.
-3. Оплачиваете одним платежом на странице ЮKassa. Чек придёт на почту, если укажете её.
-4. Специалист звонит накануне, приезжает, осматривает и обмеряет.
+  <div id="how" class="note hidden">1. Делитесь телефоном и отмечаете услуги.
+2. Для пакета документов пишете адрес как в проекте, шифр проекта, согласованного в МВК, проектную организацию и даты — всё делается удалённо.
+3. Для переобмера выбираете день и время выезда кадастрового инженера.
+4. Оплачиваете одним платежом на странице ЮKassa. Чек придёт на почту, если укажете её.
 5. Готовые документы присылаем в чат с ботом. Сроки уточним после заказа. Вопрос — напишите в чат с ботом.</div>
   <div class="spacer"></div>
   <div class="bottom"><button class="main" id="to-obj" disabled>Отметьте услугу</button></div>
@@ -34,19 +43,20 @@
 
 <section id="s-obj" class="screen hidden">
   <div class="steps"></div>
-  <h2>Квартира</h2>
-  <label class="lbl">Адрес</label>
-  <input type="text" id="addr" class="field" placeholder="Невский пр., 10, кв. 5" autocomplete="street-address">
-  <label class="lbl">Что сделано в квартире</label>
-  <textarea id="works" class="field" rows="3" placeholder="Например: объединили кухню с комнатой, перенесли дверь, расширили санузел"></textarea>
-  <label class="lbl">Проект перепланировки или разрешение МВК</label>
-  <div class="seg" id="proj">
-    <button data-p="yes">Есть</button>
-    <button data-p="no">Нет</button>
+  <h2 id="obj-h">Проект и квартира</h2>
+  <label class="lbl">Точный адрес квартиры <span class="muted small">— как написано в проекте</span></label>
+  <input type="text" id="addr" class="field" placeholder="Санкт-Петербург, Невский пр., д. 10, кв. 5" autocomplete="street-address">
+  <div id="proj-box">
+    <label class="lbl">Шифр проекта, согласованного в МВК</label>
+    <input type="text" id="project_code" class="field" placeholder="Например: 123-2026-АР">
+    <label class="lbl">Проектная организация <span class="muted small">— кто сделал проект</span></label>
+    <input type="text" id="project_org" class="field" placeholder="Название фирмы">
+    <label class="lbl">Дата согласования проекта</label>
+    <input type="date" id="project_date" class="field">
+    <label class="lbl">Дата окончания работ</label>
+    <input type="date" id="works_end" class="field">
   </div>
-  <label class="lbl">Телефон <span class="muted small" id="phone-hint">— для связи перед выездом</span></label>
-  <input type="tel" id="phone" class="field" placeholder="+7 9__ ___-__-__" autocomplete="tel">
-  <label class="lbl">Фото квартиры или документов <span class="muted small">— по желанию</span></label>
+  <label class="lbl">Фото или файлы <span class="muted small">— по желанию</span></label>
   <label class="drop" id="drop">
     <input type="file" id="file" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic" multiple>
     <span id="drop-text">📎 Прикрепить фото или файлы</span>
@@ -62,8 +72,8 @@
 
 <section id="s-visit" class="screen hidden">
   <div class="steps"></div>
-  <h2>День выезда специалиста</h2>
-  <p class="muted">Выберите день и удобное время. Специалист позвонит накануне.</p>
+  <h2>День выезда кадастрового инженера</h2>
+  <p class="muted">Переобмер делают на месте. Выберите день и удобное время — инженер позвонит накануне.</p>
   <div id="cal"></div>
   <div id="slots" class="slots hidden"></div>
   <div id="visit-error" class="status err hidden"></div>
@@ -112,7 +122,7 @@
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=4"></script>
-<script src="admin.js?v=3"></script>
+<script src="app.js?v=5"></script>
+<script src="admin.js?v=4"></script>
 </body>
 </html>

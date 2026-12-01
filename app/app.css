@@ -104,3 +104,8 @@ button.ghost{background:var(--chip);color:var(--ink);flex:0 0 auto;padding:14px 
 .note{margin:8px 0 0;padding:12px;border-radius:12px;background:var(--bg2);color:var(--text);font-size:14px;white-space:pre-line}
 .svc .write{display:inline-block;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--chip);color:var(--blue);font-size:13px;font-weight:600;text-decoration:none}
 .my{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);font-size:14px}.my b{display:block}
+.pbox{margin:4px 0 12px;padding:12px;border-radius:14px;background:var(--bg2);border:1.5px solid var(--line)}
+.pbox .muted{margin:0 0 8px}.pbox button.main{width:100%;padding:13px}.pbox .link{padding:8px 0 0}
+#phone-have{font-size:16px}#phone-have b{color:var(--ok)}
+.pbox.need{border-color:var(--okline);animation:vpulse 1.5s ease-in-out infinite}
+.pbox.ok{border-color:var(--okline);background:var(--okbg)}

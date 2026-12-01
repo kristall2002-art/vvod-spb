@@ -10,12 +10,13 @@
   var MONTHS_N = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
   var WD = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
 
-  var S = { services: [], slots: [], days: [], busy: {}, picked: [], order: "", files: 0, project: "", bot: "",
+  var S = { services: [], slots: [], days: [], busy: {}, picked: [], order: "", files: 0, project: "", bot: "", phone: "",
             date: "", slot: "", payUrl: "", offer: SITE + "offerta.html" };
   function $(id) { return document.getElementById(id); }
   var STEP_OF = { "s-svc": 1, "s-obj": 2, "s-visit": 3, "s-pay": 4 };
   function stepsHtml(n) {
-    var L = needsVisit() ? ["Услуги", "Квартира", "Выезд", "Оплата"] : ["Услуги", "Квартира", "Оплата"];
+    var second = needsProject() ? "Проект и квартира" : "Квартира";
+    var L = needsVisit() ? ["Услуги", second, "Выезд", "Оплата"] : ["Услуги", second, "Оплата"];
     if (!needsVisit() && n === 4) n = 3;
     return L.map(function (x, i) {
       var k = i + 1, cls = k < n ? " done" : k === n ? " cur" : "";
@@ -55,6 +56,29 @@
   function picked() { return S.services.filter(function (s) { return S.picked.indexOf(s.code) >= 0; }); }
   function total() { return picked().reduce(function (a, s) { return a + s.price; }, 0); }
   function needsVisit() { return picked().some(function (s) { return s.visit; }); }
+  function needsProject() { return picked().some(function (s) { return s.project; }); }
+  // --- телефон в самом начале: «Поделиться телефоном» (requestContact → контакт приходит боту, приложение опрашивает сервер), как у Ольги
+  function renderPhone() {
+    var have = !!S.phone;
+    $("phone-ask").classList.toggle("hidden", have); $("phone-have").classList.toggle("hidden", !have);
+    $("phone-box").classList.toggle("need", !have); $("phone-box").classList.toggle("ok", have);
+    if (have) $("phone-val").textContent = S.phone;
+  }
+  function phoneTyped() { return $("phone").value.trim(); }
+  function showPhoneInput() { $("phone-row").classList.remove("hidden"); $("phone").focus(); }
+  function pollPhone(n) {
+    post("whoami", {}).then(function (r) {
+      if (r.phone) { S.phone = r.phone; renderPhone(); return; }
+      if (n > 0) setTimeout(function () { pollPhone(n - 1); }, 1500); else showPhoneInput();
+    }).catch(function () { if (n > 0) setTimeout(function () { pollPhone(n - 1); }, 1500); });
+  }
+  $("phone-share").onclick = function () {
+    if (!(TG && TG.requestContact)) { showPhoneInput(); return; }
+    try { TG.requestContact(function (ok) { if (ok) pollPhone(8); else showPhoneInput(); }); } catch (e) { showPhoneInput(); }
+  };
+  $("phone-manual").onclick = showPhoneInput;
+  $("phone").onchange = $("phone").onkeyup = function () { if (/^[+\d][\d\s()\-]{9,19}$/.test(phoneTyped())) { S.phone = phoneTyped(); renderPhone(); } };
+  $("phone-change").onclick = function () { S.phone = ""; renderPhone(); showPhoneInput(); };
   function ruDate(iso) { var d = new Date(iso + "T12:00:00"); return WD[(d.getDay() + 6) % 7] + ", " + d.getDate() + " " + MONTHS[d.getMonth()]; }
   function err(id, text) { var e = $(id); if (!text) { e.classList.add("hidden"); return; } e.textContent = text; e.classList.remove("hidden"); }
 
@@ -89,19 +113,12 @@
     b.disabled = !n; b.textContent = n ? "Далее — квартира · " + rub(total()) : "Отметьте услугу";
   }
   $("to-obj").onclick = function () {
-    $("phone-hint").textContent = needsVisit() ? "— специалист позвонит накануне выезда" : "— по желанию";
+    $("proj-box").classList.toggle("hidden", !needsProject());
+    $("obj-h").textContent = needsProject() ? "Проект и квартира" : "Квартира";
     show("s-obj");
   };
 
-  // --- 2. квартира ---
-  $("proj").classList.add("need");
-  Array.prototype.forEach.call(document.querySelectorAll("#proj button"), function (b) {
-    b.onclick = function () {
-      S.project = b.getAttribute("data-p");
-      Array.prototype.forEach.call(document.querySelectorAll("#proj button"), function (x) { x.classList.toggle("on", x === b); });
-      $("proj").classList.remove("need"); $("proj").classList.add("done");
-    };
-  });
+  // --- 2. проект и квартира ---
   $("file").onchange = function () {
     var fs = this.files; if (!fs || !fs.length) return;
     var fd = new FormData(); var a = auth({});
@@ -119,8 +136,15 @@
   };
   $("to-visit").onclick = function () {
     err("obj-error", "");
-    if ($("addr").value.trim().length < 5) { err("obj-error", "Напишите адрес квартиры: улица, дом, квартира."); return; }
-    if (needsVisit() && !/^[+\d][\d\s()\-]{9,19}$/.test($("phone").value.trim())) { err("obj-error", "Для выезда нужен телефон — специалист позвонит накануне."); return; }
+    if ($("addr").value.trim().length < 5) { err("obj-error", "Напишите точный адрес квартиры — как в проекте."); return; }
+    if (needsProject()) {
+      if ($("project_code").value.trim().length < 2) { err("obj-error", "Укажите шифр проекта, согласованного в МВК."); return; }
+      if ($("project_org").value.trim().length < 2) { err("obj-error", "Укажите проектную организацию — кто сделал проект."); return; }
+      if (!$("project_date").value) { err("obj-error", "Укажите дату согласования проекта."); return; }
+      if (!$("works_end").value) { err("obj-error", "Укажите дату окончания работ."); return; }
+      if ($("works_end").value < $("project_date").value) { err("obj-error", "Дата окончания работ раньше даты согласования проекта — проверьте даты."); return; }
+    }
+    if (!S.phone) { err("obj-error", "Нужен телефон — вернитесь на первый шаг и поделитесь им или напишите номер."); return; }
     if (needsVisit()) { renderCal(); show("s-visit"); } else { summary(); show("s-pay"); }
   };
 
@@ -173,7 +197,8 @@
     picked().forEach(function (s) { var d = document.createElement("div"); d.innerHTML = "<span></span><b></b>"; d.firstChild.textContent = s.short; d.lastChild.textContent = rub(s.price); box.appendChild(d); });
     var t = document.createElement("div"); t.className = "sum"; t.innerHTML = "<span>Итого, одной оплатой</span><b></b>"; t.lastChild.textContent = rub(total()); box.appendChild(t);
     var p = document.createElement("p"); p.className = "muted small";
-    p.textContent = "🏠 " + $("addr").value.trim() + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + (S.files ? "\n📎 Файлов: " + S.files : "");
+    p.textContent = "🏠 " + $("addr").value.trim() + (needsProject() ? "\n📐 Проект " + $("project_code").value.trim() + " · " + $("project_org").value.trim() + "\n📅 Согласован " + ruDate($("project_date").value) + ", работы окончены " + ruDate($("works_end").value) : "")
+      + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "");
     box.appendChild(p);
     $("pay").textContent = "Оплатить " + rub(total());
   }
@@ -184,8 +209,9 @@
     var email = $("email").value.trim();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err("pay-error", "Проверьте адрес почты."); return; }
     var b = $("pay"); b.disabled = true; b.textContent = "⏳ Создаём ссылку на оплату…";
-    post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), works: $("works").value.trim(),
-                    project: S.project, phone: $("phone").value.trim(), email: email,
+    post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
+                    project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
+                    project_date: $("project_date").value, works_end: $("works_end").value,
                     visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null })
     .then(function (r) {
       b.disabled = false; summary();
@@ -240,7 +266,8 @@
   if (PREVIEW) $("preview-note").classList.remove("hidden");
   fetch(API + "config").then(function (r) { return r.json(); }).then(function (c) {
     S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url; S.bot = c.bot || "";
-    renderSvc(); show("s-svc");
-    if (INIT) post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
+    renderSvc(); show("s-svc"); renderPhone();
+    if (INIT) { post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
+                post("whoami", {}).then(function (r) { if (r.phone) { S.phone = r.phone; renderPhone(); } }).catch(function () {}); }
   }).catch(function () { $("svc-list").textContent = "Нет связи с сервером. Закройте и откройте приложение ещё раз."; });
 })();
