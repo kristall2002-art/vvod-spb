@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ввод в эксплуатацию СПб</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 <main id="app">
@@ -21,6 +21,13 @@
   <h2>Что заказать?</h2>
   <p class="muted">Отметьте нужное. Оплата одна на всё.</p>
   <div id="svc-list" class="list"></div>
+  <div id="my-box" class="hidden"><h2>Ваши заказы</h2><div id="my-list" class="list"></div></div>
+  <button class="link" id="how-btn" type="button">Как это работает</button>
+  <div id="how" class="note hidden">1. Отмечаете услуги, пишете адрес и что сделано в квартире, при желании прикладываете фото.
+2. Для пакета документов и переобмера выбираете день и время выезда специалиста.
+3. Оплачиваете одним платежом на странице ЮKassa. Чек придёт на почту, если укажете её.
+4. Специалист звонит накануне, приезжает, осматривает и обмеряет.
+5. Готовые документы присылаем в чат с ботом. Сроки уточним после заказа. Вопрос — напишите в чат с ботом.</div>
   <div class="spacer"></div>
   <div class="bottom"><button class="main" id="to-obj" disabled>Отметьте услугу</button></div>
 </section>
@@ -105,7 +112,7 @@
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=1"></script>
-<script src="admin.js?v=1"></script>
+<script src="app.js?v=2"></script>
+<script src="admin.js?v=2"></script>
 </body>
 </html>

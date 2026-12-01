@@ -10,7 +10,7 @@
   var MONTHS_N = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
   var WD = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
 
-  var S = { services: [], slots: [], days: [], busy: {}, picked: [], order: "", files: 0, project: "",
+  var S = { services: [], slots: [], days: [], busy: {}, picked: [], order: "", files: 0, project: "", bot: "",
             date: "", slot: "", payUrl: "", offer: SITE + "offerta.html" };
   function $(id) { return document.getElementById(id); }
   function show(id) {
@@ -23,6 +23,24 @@
       .then(function (r) { return r.json(); });
   }
   function openLink(url) { try { if (TG) { TG.openLink(url); return; } } catch (e) {} window.open(url, "_blank"); }
+  function writeUs() {
+    var link = "https://t.me/" + (S.bot || "vvod_spb_bot");
+    try { if (TG) { TG.openTelegramLink(link); TG.close(); return; } } catch (e) {}
+    window.open(link, "_blank");
+  }
+  function renderMy(list) {
+    var box = $("my-list"); box.innerHTML = "";
+    if (!list || !list.length) { $("my-box").classList.add("hidden"); return; }
+    list.forEach(function (o) {
+      var d = document.createElement("div"); d.className = "my";
+      d.innerHTML = "<b></b><span></span>";
+      d.firstChild.textContent = o.id + " · " + rub(o.price) + " · " + o.status_ru;
+      d.lastChild.textContent = o.services_ru.join(", ") + (o.visit_ru ? " · выезд " + o.visit_ru : "");
+      if (o.pay_url) { var a = document.createElement("a"); a.href = "#"; a.textContent = " Оплатить"; a.onclick = function (e) { e.preventDefault(); openLink(o.pay_url); }; d.lastChild.appendChild(a); }
+      box.appendChild(d);
+    });
+    $("my-box").classList.remove("hidden");
+  }
   function rub(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; }
   function picked() { return S.services.filter(function (s) { return S.picked.indexOf(s.code) >= 0; }); }
   function total() { return picked().reduce(function (a, s) { return a + s.price; }, 0); }
@@ -38,6 +56,11 @@
       l.innerHTML = '<input type="checkbox"><div><b></b><small></small></div><span class="price"></span>';
       l.querySelector("b").textContent = (i + 1) + ". " + s.title;
       l.querySelector("small").textContent = s.about + (s.visit ? " Нужен выезд специалиста." : "");
+      if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → кнопка в чат с ботом
+        var w = document.createElement("a"); w.className = "write"; w.textContent = "Написать"; w.href = "#";
+        w.onclick = function (e) { e.preventDefault(); e.stopPropagation(); writeUs(); };
+        l.querySelector("div").appendChild(w);
+      }
       l.querySelector(".price").textContent = rub(s.price);
       var cb = l.querySelector("input"); cb.checked = S.picked.indexOf(s.code) >= 0;
       cb.onchange = function () {
@@ -196,10 +219,12 @@
   window.VV = { post: post, show: show, openLink: openLink, INIT: INIT, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate };
 
   // --- старт ---
+  $("how-btn").onclick = function () { $("how").classList.toggle("hidden"); };
   if (TG) { TG.ready(); TG.expand(); }
   if (PREVIEW) $("preview-note").classList.remove("hidden");
   fetch(API + "config").then(function (r) { return r.json(); }).then(function (c) {
-    S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url;
+    S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url; S.bot = c.bot || "";
     renderSvc();
+    if (INIT) post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
   }).catch(function () { $("svc-list").textContent = "Нет связи с сервером. Закройте и откройте приложение ещё раз."; });
 })();

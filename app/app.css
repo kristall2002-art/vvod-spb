@@ -67,3 +67,8 @@ button.ghost{background:var(--card);color:var(--fg);flex:0 0 auto;padding:14px 1
 .reply{margin-top:8px}.reply textarea{width:100%;min-height:60px;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--fg)}
 .reply .row{display:flex;gap:6px;margin-top:6px}.reply select{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit}
 .day{padding:10px 0;border-bottom:1px solid var(--line)}.day b{display:block}.day .v{font-size:14px;color:var(--muted);margin-top:3px}
+.link{background:none;border:0;color:var(--acc);padding:10px 0 0;text-align:left;font-size:15px;cursor:pointer}
+.note{margin:8px 0 0;padding:12px;border-radius:12px;background:#eef3fb;color:#1d3a66;font-size:14px;white-space:pre-line}
+@media (prefers-color-scheme:dark){.note{background:#1d2735;color:#cfdcf0}}
+.svc .write{display:inline-block;margin-top:6px;padding:6px 10px;border-radius:8px;background:#e8eef6;color:#2d4b73;font-size:13px;font-weight:600;text-decoration:none}
+.my{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px}.my b{display:block}
