@@ -85,6 +85,7 @@
   function updSvc() {
     var b = $("to-obj"), n = S.picked.length;
     $("svc-list").classList.toggle("need", !n);
+    var st = $("s-svc").querySelector(".steps"); if (st) st.innerHTML = stepsHtml(1);  // шагов 3 или 4 — смотря нужен ли выезд
     b.disabled = !n; b.textContent = n ? "Далее — квартира · " + rub(total()) : "Отметьте услугу";
   }
   $("to-obj").onclick = function () {
