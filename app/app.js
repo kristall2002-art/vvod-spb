@@ -1,8 +1,11 @@
 (function () {
   "use strict";
   var TG = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
+  var MX = !TG && window.WebApp && window.WebApp.initData ? window.WebApp : null;  // MAX (st.max.ru/js/max-web-app.js)
   var Q = new URLSearchParams(location.search);
-  var INIT = TG ? TG.initData : "";
+  var PLATFORM = TG ? "tg" : MX ? "max" : (Q.get("p") === "max" ? "max" : "tg");
+  var MAX_BOT = "https://max.ru/id780453702801_4_bot";
+  var INIT = TG ? TG.initData : MX ? MX.initData : "";
   var PREVIEW = INIT ? "" : (Q.get("preview") || "");
   var API = "https://vvod-app.152-53-60-176.nip.io/api/";
   var SITE = "https://kristall2002-art.github.io/vvod-spb/";
@@ -28,15 +31,15 @@
     $(id).classList.remove("hidden"); window.scrollTo(0, 0);
     var st = $(id).querySelector(".steps"); if (st && STEP_OF[id]) st.innerHTML = stepsHtml(STEP_OF[id]);
   }
-  function auth(o) { o.platform = "tg"; o.initData = INIT; if (PREVIEW) o.preview = PREVIEW; return o; }
+  function auth(o) { o.platform = PLATFORM; o.initData = INIT; if (PREVIEW) o.preview = PREVIEW; return o; }
   function post(path, body) {
     return fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(auth(body)) })
       .then(function (r) { return r.json(); });
   }
-  function openLink(url) { try { if (TG) { TG.openLink(url); return; } } catch (e) {} window.open(url, "_blank"); }
+  function openLink(url) { try { if (TG) { TG.openLink(url); return; } if (MX) { MX.openLink(url); return; } } catch (e) {} window.open(url, "_blank"); }
   function writeUs() {
     var link = "https://t.me/" + (S.bot || "vvod_spb_bot");
-    try { if (TG) { TG.openTelegramLink(link); TG.close(); return; } } catch (e) {}
+    try { if (TG) { TG.openTelegramLink(link); TG.close(); return; } if (MX) { MX.openMaxLink(MAX_BOT); MX.close(); return; } } catch (e) {}
     window.open(link, "_blank");
   }
   function renderMy(list) {
@@ -73,9 +76,25 @@
     }).catch(function () { if (n > 0) setTimeout(function () { pollPhone(n - 1); }, 1500); });
   }
   $("phone-share").onclick = function () {
+    if (MX && MX.requestContact) {  // MAX отдаёт номер прямо приложению — сохраняем на сервере
+      try {
+        MX.requestContact().then(function (r) {
+          var ph = findPhone(r);
+          if (!ph) { showPhoneInput(); return; }
+          S.phone = ph; renderPhone(); post("phone", { phone: ph }).catch(function () {});
+        }).catch(showPhoneInput);
+      } catch (e) { showPhoneInput(); }
+      return;
+    }
     if (!(TG && TG.requestContact)) { showPhoneInput(); return; }
     try { TG.requestContact(function (ok) { if (ok) pollPhone(8); else showPhoneInput(); }); } catch (e) { showPhoneInput(); }
   };
+  function findPhone(o) {  // номер в ответе MAX: ищем первое поле, похожее на телефон
+    if (o == null) return "";
+    if (typeof o === "string" || typeof o === "number") { var t = String(o).replace(/[^\d+]/g, ""); return /^\+?\d{10,15}$/.test(t) ? (t[0] === "+" ? t : "+" + t) : ""; }
+    if (typeof o === "object") { for (var k in o) { var f = findPhone(o[k]); if (f) return f; } }
+    return "";
+  }
   $("phone-manual").onclick = showPhoneInput;
   $("phone").onchange = $("phone").onkeyup = function () { if (/^[+\d][\d\s()\-]{9,19}$/.test(phoneTyped())) { S.phone = phoneTyped(); renderPhone(); } };
   $("phone-change").onclick = function () { S.phone = ""; renderPhone(); showPhoneInput(); };
@@ -235,7 +254,7 @@
     }).catch(function () { b.disabled = false; summary(); err("pay-error", "Нет связи с сервером. Попробуйте ещё раз."); });
   };
   $("pay-again").onclick = function () { if (S.payUrl) openLink(S.payUrl); };
-  $("close").onclick = function () { try { if (TG) { TG.close(); return; } } catch (e) {} history.back(); };
+  $("close").onclick = function () { try { if (TG) { TG.close(); return; } if (MX) { MX.close(); return; } } catch (e) {} history.back(); };
   Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) { b.onclick = function () { show(b.getAttribute("data-back")); }; });
 
   var timer = null;
@@ -263,6 +282,7 @@
   // --- старт ---
   $("how-btn").onclick = function () { $("how").classList.toggle("hidden"); };
   if (TG) { TG.ready(); TG.expand(); }
+  if (MX) { try { MX.ready(); } catch (e) {} }
   if (PREVIEW) $("preview-note").classList.remove("hidden");
   fetch(API + "config").then(function (r) { return r.json(); }).then(function (c) {
     S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url; S.bot = c.bot || "";
