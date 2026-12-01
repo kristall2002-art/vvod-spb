@@ -13,9 +13,19 @@
   var S = { services: [], slots: [], days: [], busy: {}, picked: [], order: "", files: 0, project: "", bot: "",
             date: "", slot: "", payUrl: "", offer: SITE + "offerta.html" };
   function $(id) { return document.getElementById(id); }
+  var STEP_OF = { "s-svc": 1, "s-obj": 2, "s-visit": 3, "s-pay": 4 };
+  function stepsHtml(n) {
+    var L = needsVisit() ? ["Услуги", "Квартира", "Выезд", "Оплата"] : ["Услуги", "Квартира", "Оплата"];
+    if (!needsVisit() && n === 4) n = 3;
+    return L.map(function (x, i) {
+      var k = i + 1, cls = k < n ? " done" : k === n ? " cur" : "";
+      return (i ? '<b class="' + (i < n ? "done" : "") + '"></b>' : "") + '<div class="sp' + cls + '"><i>' + (k < n ? "✓" : k) + '</i><span>' + x + '</span></div>';
+    }).join("");
+  }
   function show(id) {
     Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
     $(id).classList.remove("hidden"); window.scrollTo(0, 0);
+    var st = $(id).querySelector(".steps"); if (st && STEP_OF[id]) st.innerHTML = stepsHtml(STEP_OF[id]);
   }
   function auth(o) { o.platform = "tg"; o.initData = INIT; if (PREVIEW) o.preview = PREVIEW; return o; }
   function post(path, body) {
@@ -52,8 +62,8 @@
   function renderSvc() {
     $("svc-list").innerHTML = "";
     S.services.forEach(function (s, i) {
-      var l = document.createElement("label"); l.className = "svc";
-      l.innerHTML = '<input type="checkbox"><div><b></b><small></small></div><span class="price"></span>';
+      var l = document.createElement("label"); l.className = "svc" + (S.picked.indexOf(s.code) >= 0 ? " on" : "");
+      l.innerHTML = '<input type="checkbox"><div class="row"><div><b></b><small></small></div><span class="price"></span></div>';
       l.querySelector("b").textContent = (i + 1) + ". " + s.title;
       l.querySelector("small").textContent = s.about + (s.visit ? " Нужен выезд специалиста." : "");
       if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → кнопка в чат с ботом
@@ -65,6 +75,7 @@
       var cb = l.querySelector("input"); cb.checked = S.picked.indexOf(s.code) >= 0;
       cb.onchange = function () {
         S.picked = S.services.map(function (x) { return x.code; }).filter(function (c) { return c === s.code ? cb.checked : S.picked.indexOf(c) >= 0; });
+        l.classList.toggle("on", cb.checked);
         updSvc();
       };
       $("svc-list").appendChild(l);
@@ -73,6 +84,7 @@
   }
   function updSvc() {
     var b = $("to-obj"), n = S.picked.length;
+    $("svc-list").classList.toggle("need", !n);
     b.disabled = !n; b.textContent = n ? "Далее — квартира · " + rub(total()) : "Отметьте услугу";
   }
   $("to-obj").onclick = function () {
@@ -81,10 +93,12 @@
   };
 
   // --- 2. квартира ---
+  $("proj").classList.add("need");
   Array.prototype.forEach.call(document.querySelectorAll("#proj button"), function (b) {
     b.onclick = function () {
       S.project = b.getAttribute("data-p");
       Array.prototype.forEach.call(document.querySelectorAll("#proj button"), function (x) { x.classList.toggle("on", x === b); });
+      $("proj").classList.remove("need"); $("proj").classList.add("done");
     };
   });
   $("file").onchange = function () {
@@ -118,7 +132,7 @@
     Object.keys(byMonth).sort().forEach(function (k) {
       var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1;
       var h = document.createElement("div"); h.className = "month"; h.textContent = MONTHS_N[m] + (y !== new Date().getFullYear() ? " " + y : ""); box.appendChild(h);
-      var g = document.createElement("div"); g.className = "grid";
+      var g = document.createElement("div"); g.className = "grid" + (S.date ? "" : " need");
       WD.forEach(function (w) { var e = document.createElement("div"); e.className = "wd"; e.textContent = w; g.appendChild(e); });
       var first = new Date(y, m, 1), pad = (first.getDay() + 6) % 7;
       for (var i = 0; i < pad; i++) { var e = document.createElement("div"); e.className = "empty"; g.appendChild(e); }
@@ -136,6 +150,7 @@
   }
   function renderSlots() {
     var box = $("slots"); box.innerHTML = ""; box.classList.toggle("hidden", !S.date);
+    box.classList.toggle("need", !!S.date && !S.slot);
     if (!S.date) return;
     S.slots.forEach(function (s) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = s;
@@ -224,7 +239,7 @@
   if (PREVIEW) $("preview-note").classList.remove("hidden");
   fetch(API + "config").then(function (r) { return r.json(); }).then(function (c) {
     S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url; S.bot = c.bot || "";
-    renderSvc();
+    renderSvc(); show("s-svc");
     if (INIT) post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
   }).catch(function () { $("svc-list").textContent = "Нет связи с сервером. Закройте и откройте приложение ещё раз."; });
 })();

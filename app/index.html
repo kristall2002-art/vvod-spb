@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ввод в эксплуатацию СПб</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 <main id="app">
@@ -17,7 +17,7 @@
     <h1>Ввод в эксплуатацию после перепланировки</h1>
     <p>Документы для приёмки перепланировки квартиры в Петербурге, когда работы уже сделаны.</p>
   </div>
-  <div class="steps"><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="steps"></div>
   <h2>Что заказать?</h2>
   <p class="muted">Отметьте нужное. Оплата одна на всё.</p>
   <div id="svc-list" class="list"></div>
@@ -33,7 +33,7 @@
 </section>
 
 <section id="s-obj" class="screen hidden">
-  <div class="steps"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+  <div class="steps"></div>
   <h2>Квартира</h2>
   <label class="lbl">Адрес</label>
   <input type="text" id="addr" class="field" placeholder="Невский пр., 10, кв. 5" autocomplete="street-address">
@@ -61,7 +61,7 @@
 </section>
 
 <section id="s-visit" class="screen hidden">
-  <div class="steps"><i class="done"></i><i class="done"></i><i class="on"></i><i></i></div>
+  <div class="steps"></div>
   <h2>День выезда специалиста</h2>
   <p class="muted">Выберите день и удобное время. Специалист позвонит накануне.</p>
   <div id="cal"></div>
@@ -75,7 +75,7 @@
 </section>
 
 <section id="s-pay" class="screen hidden">
-  <div class="steps"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+  <div class="steps"></div>
   <h2>Проверьте и оплатите</h2>
   <div class="summary cart" id="summary"></div>
   <label class="lbl">Почта для чека <span class="muted small">— по желанию</span></label>
@@ -85,7 +85,7 @@
   <div class="spacer"></div>
   <div class="bottom">
     <button class="ghost" id="pay-back">Назад</button>
-    <button class="main" id="pay">Оплатить</button>
+    <button class="main pay" id="pay">Оплатить</button>
   </div>
 </section>
 
@@ -112,7 +112,7 @@
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=2"></script>
-<script src="admin.js?v=2"></script>
+<script src="app.js?v=3"></script>
+<script src="admin.js?v=3"></script>
 </body>
 </html>
