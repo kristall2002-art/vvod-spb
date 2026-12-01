@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ввод в эксплуатацию СПб</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<main id="app">
+<div id="adm-switch" class="switch hidden"><button data-v="client" class="on">Клиент</button><button data-v="cab">Кабинет</button></div>
+<div id="preview-note" class="preview hidden">Просмотр: заказ не создаётся, оплата выключена, в чат ничего не уходит.</div>
+
+<section id="s-svc" class="screen">
+  <div class="hero">
+    <h1>Ввод в эксплуатацию после перепланировки</h1>
+    <p>Документы для приёмки перепланировки квартиры в Петербурге, когда работы уже сделаны.</p>
+  </div>
+  <div class="steps"><i class="on"></i><i></i><i></i><i></i></div>
+  <h2>Что заказать?</h2>
+  <p class="muted">Отметьте нужное. Оплата одна на всё.</p>
+  <div id="svc-list" class="list"></div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="main" id="to-obj" disabled>Отметьте услугу</button></div>
+</section>
+
+<section id="s-obj" class="screen hidden">
+  <div class="steps"><i class="done"></i><i class="on"></i><i></i><i></i></div>
+  <h2>Квартира</h2>
+  <label class="lbl">Адрес</label>
+  <input type="text" id="addr" class="field" placeholder="Невский пр., 10, кв. 5" autocomplete="street-address">
+  <label class="lbl">Что сделано в квартире</label>
+  <textarea id="works" class="field" rows="3" placeholder="Например: объединили кухню с комнатой, перенесли дверь, расширили санузел"></textarea>
+  <label class="lbl">Проект перепланировки или разрешение МВК</label>
+  <div class="seg" id="proj">
+    <button data-p="yes">Есть</button>
+    <button data-p="no">Нет</button>
+  </div>
+  <label class="lbl">Телефон <span class="muted small" id="phone-hint">— для связи перед выездом</span></label>
+  <input type="tel" id="phone" class="field" placeholder="+7 9__ ___-__-__" autocomplete="tel">
+  <label class="lbl">Фото квартиры или документов <span class="muted small">— по желанию</span></label>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic" multiple>
+    <span id="drop-text">📎 Прикрепить фото или файлы</span>
+  </label>
+  <div id="file-status" class="status hidden"></div>
+  <div id="obj-error" class="status err hidden"></div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="ghost" data-back="s-svc">Назад</button>
+    <button class="main" id="to-visit">Далее</button>
+  </div>
+</section>
+
+<section id="s-visit" class="screen hidden">
+  <div class="steps"><i class="done"></i><i class="done"></i><i class="on"></i><i></i></div>
+  <h2>День выезда специалиста</h2>
+  <p class="muted">Выберите день и удобное время. Специалист позвонит накануне.</p>
+  <div id="cal"></div>
+  <div id="slots" class="slots hidden"></div>
+  <div id="visit-error" class="status err hidden"></div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="ghost" data-back="s-obj">Назад</button>
+    <button class="main" id="to-pay" disabled>Выберите день</button>
+  </div>
+</section>
+
+<section id="s-pay" class="screen hidden">
+  <div class="steps"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+  <h2>Проверьте и оплатите</h2>
+  <div class="summary cart" id="summary"></div>
+  <label class="lbl">Почта для чека <span class="muted small">— по желанию</span></label>
+  <input type="email" id="email" class="field" placeholder="name@mail.ru" autocomplete="email">
+  <p class="muted small">Нажимая «Оплатить», вы принимаете <a href="#" id="offer">договор оферты и политику персональных данных</a>.</p>
+  <div id="pay-error" class="status err hidden"></div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="ghost" id="pay-back">Назад</button>
+    <button class="main" id="pay">Оплатить</button>
+  </div>
+</section>
+
+<section id="s-done" class="screen hidden">
+  <div class="hero center">
+    <div class="big" id="done-icon">💳</div>
+    <h1 id="done-title">Оплата открыта</h1>
+    <p id="done-text">Оплатите заказ на странице ЮKassa. Оплата подтвердится сама в течение минуты — эта страница обновится.</p>
+  </div>
+  <div class="summary" id="done-summary"></div>
+  <div class="spacer"></div>
+  <div class="bottom col">
+    <button class="main" id="pay-again">Открыть оплату ещё раз</button>
+    <button class="ghost" id="close">Вернуться в чат</button>
+  </div>
+</section>
+
+<section id="s-cab" class="screen hidden">
+  <h1 class="cab-h">Кабинет</h1>
+  <div class="tabs" id="cab-tabs"><button data-t="orders" class="on">Заказы <i id="n-orders"></i></button><button data-t="week">Выезды</button></div>
+  <div id="cab-said" class="status hidden"></div>
+  <div id="t-orders" class="list"></div>
+  <div id="t-week" class="hidden"></div>
+  <div class="spacer"></div>
+</section>
+</main>
+<script src="app.js?v=1"></script>
+<script src="admin.js?v=1"></script>
+</body>
+</html>

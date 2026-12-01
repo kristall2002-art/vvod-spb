@@ -1,0 +1,205 @@
+(function () {
+  "use strict";
+  var TG = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
+  var Q = new URLSearchParams(location.search);
+  var INIT = TG ? TG.initData : "";
+  var PREVIEW = INIT ? "" : (Q.get("preview") || "");
+  var API = "https://vvod-app.152-53-60-176.nip.io/api/";
+  var SITE = "https://kristall2002-art.github.io/vvod-spb/";
+  var MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  var MONTHS_N = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+  var WD = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
+
+  var S = { services: [], slots: [], days: [], busy: {}, picked: [], order: "", files: 0, project: "",
+            date: "", slot: "", payUrl: "", offer: SITE + "offerta.html" };
+  function $(id) { return document.getElementById(id); }
+  function show(id) {
+    Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
+    $(id).classList.remove("hidden"); window.scrollTo(0, 0);
+  }
+  function auth(o) { o.platform = "tg"; o.initData = INIT; if (PREVIEW) o.preview = PREVIEW; return o; }
+  function post(path, body) {
+    return fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(auth(body)) })
+      .then(function (r) { return r.json(); });
+  }
+  function openLink(url) { try { if (TG) { TG.openLink(url); return; } } catch (e) {} window.open(url, "_blank"); }
+  function rub(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; }
+  function picked() { return S.services.filter(function (s) { return S.picked.indexOf(s.code) >= 0; }); }
+  function total() { return picked().reduce(function (a, s) { return a + s.price; }, 0); }
+  function needsVisit() { return picked().some(function (s) { return s.visit; }); }
+  function ruDate(iso) { var d = new Date(iso + "T12:00:00"); return WD[(d.getDay() + 6) % 7] + ", " + d.getDate() + " " + MONTHS[d.getMonth()]; }
+  function err(id, text) { var e = $(id); if (!text) { e.classList.add("hidden"); return; } e.textContent = text; e.classList.remove("hidden"); }
+
+  // --- 1. услуги ---
+  function renderSvc() {
+    $("svc-list").innerHTML = "";
+    S.services.forEach(function (s, i) {
+      var l = document.createElement("label"); l.className = "svc";
+      l.innerHTML = '<input type="checkbox"><div><b></b><small></small></div><span class="price"></span>';
+      l.querySelector("b").textContent = (i + 1) + ". " + s.title;
+      l.querySelector("small").textContent = s.about + (s.visit ? " Нужен выезд специалиста." : "");
+      l.querySelector(".price").textContent = rub(s.price);
+      var cb = l.querySelector("input"); cb.checked = S.picked.indexOf(s.code) >= 0;
+      cb.onchange = function () {
+        S.picked = S.services.map(function (x) { return x.code; }).filter(function (c) { return c === s.code ? cb.checked : S.picked.indexOf(c) >= 0; });
+        updSvc();
+      };
+      $("svc-list").appendChild(l);
+    });
+    updSvc();
+  }
+  function updSvc() {
+    var b = $("to-obj"), n = S.picked.length;
+    b.disabled = !n; b.textContent = n ? "Далее — квартира · " + rub(total()) : "Отметьте услугу";
+  }
+  $("to-obj").onclick = function () {
+    $("phone-hint").textContent = needsVisit() ? "— специалист позвонит накануне выезда" : "— по желанию";
+    show("s-obj");
+  };
+
+  // --- 2. квартира ---
+  Array.prototype.forEach.call(document.querySelectorAll("#proj button"), function (b) {
+    b.onclick = function () {
+      S.project = b.getAttribute("data-p");
+      Array.prototype.forEach.call(document.querySelectorAll("#proj button"), function (x) { x.classList.toggle("on", x === b); });
+    };
+  });
+  $("file").onchange = function () {
+    var fs = this.files; if (!fs || !fs.length) return;
+    var fd = new FormData(); var a = auth({});
+    Object.keys(a).forEach(function (k) { fd.append(k, a[k]); });
+    if (S.order) fd.append("order_id", S.order);
+    Array.prototype.forEach.call(fs, function (f) { fd.append("files", f, f.name); });
+    var st = $("file-status"); st.className = "status"; st.textContent = "⏳ Загружаем…"; st.classList.remove("hidden");
+    fetch(API + "upload", { method: "POST", body: fd }).then(function (r) { return r.json(); }).then(function (d) {
+      $("file").value = "";
+      if (!d.ok) { st.className = "status err"; st.textContent = d.error || "Не получилось. Попробуйте ещё раз."; return; }
+      S.order = d.order_id; S.files = d.files;
+      st.textContent = "✅ Файлов прикреплено: " + d.files + (d.limit ? ". Больше не поместится." : "");
+      $("drop-text").textContent = "📎 Добавить ещё";
+    }).catch(function () { st.className = "status err"; st.textContent = "Нет связи с сервером. Попробуйте ещё раз."; });
+  };
+  $("to-visit").onclick = function () {
+    err("obj-error", "");
+    if ($("addr").value.trim().length < 5) { err("obj-error", "Напишите адрес квартиры: улица, дом, квартира."); return; }
+    if (needsVisit() && !/^[+\d][\d\s()\-]{9,19}$/.test($("phone").value.trim())) { err("obj-error", "Для выезда нужен телефон — специалист позвонит накануне."); return; }
+    if (needsVisit()) { renderCal(); show("s-visit"); } else { summary(); show("s-pay"); }
+  };
+
+  // --- 3. день выезда ---
+  function renderCal() {
+    var box = $("cal"); box.innerHTML = "";
+    if (!S.days.length) { box.textContent = "Свободных дней пока нет — напишите в чат с ботом."; return; }
+    var byMonth = {};
+    S.days.forEach(function (d) { var k = d.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(d); });
+    Object.keys(byMonth).sort().forEach(function (k) {
+      var y = +k.slice(0, 4), m = +k.slice(5, 7) - 1;
+      var h = document.createElement("div"); h.className = "month"; h.textContent = MONTHS_N[m] + (y !== new Date().getFullYear() ? " " + y : ""); box.appendChild(h);
+      var g = document.createElement("div"); g.className = "grid";
+      WD.forEach(function (w) { var e = document.createElement("div"); e.className = "wd"; e.textContent = w; g.appendChild(e); });
+      var first = new Date(y, m, 1), pad = (first.getDay() + 6) % 7;
+      for (var i = 0; i < pad; i++) { var e = document.createElement("div"); e.className = "empty"; g.appendChild(e); }
+      var dim = new Date(y, m + 1, 0).getDate();
+      for (var d = 1; d <= dim; d++) {
+        var iso = k + "-" + (d < 10 ? "0" + d : d);
+        var b = document.createElement("button"); b.textContent = d; b.type = "button";
+        var ok = byMonth[k].indexOf(iso) >= 0 && (S.busy[iso] || []).length < S.slots.length;
+        b.disabled = !ok; if (iso === S.date) b.classList.add("on");
+        b.onclick = (function (iso) { return function () { S.date = iso; S.slot = ""; renderCal(); renderSlots(); updVisit(); }; })(iso);
+        g.appendChild(b);
+      }
+      box.appendChild(g);
+    });
+  }
+  function renderSlots() {
+    var box = $("slots"); box.innerHTML = ""; box.classList.toggle("hidden", !S.date);
+    if (!S.date) return;
+    S.slots.forEach(function (s) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = s;
+      b.disabled = (S.busy[S.date] || []).indexOf(s) >= 0; b.classList.toggle("on", s === S.slot);
+      b.onclick = function () { S.slot = s; renderSlots(); updVisit(); };
+      box.appendChild(b);
+    });
+  }
+  function updVisit() {
+    var b = $("to-pay");
+    b.disabled = !(S.date && S.slot);
+    b.textContent = S.date && S.slot ? "Далее — оплата" : (S.date ? "Выберите время" : "Выберите день");
+  }
+  $("to-pay").onclick = function () { summary(); show("s-pay"); };
+
+  // --- 4. оплата ---
+  function summary() {
+    var box = $("summary"); box.innerHTML = "";
+    picked().forEach(function (s) { var d = document.createElement("div"); d.innerHTML = "<span></span><b></b>"; d.firstChild.textContent = s.short; d.lastChild.textContent = rub(s.price); box.appendChild(d); });
+    var t = document.createElement("div"); t.className = "sum"; t.innerHTML = "<span>Итого, одной оплатой</span><b></b>"; t.lastChild.textContent = rub(total()); box.appendChild(t);
+    var p = document.createElement("p"); p.className = "muted small";
+    p.textContent = "🏠 " + $("addr").value.trim() + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + (S.files ? "\n📎 Файлов: " + S.files : "");
+    box.appendChild(p);
+    $("pay").textContent = "Оплатить " + rub(total());
+  }
+  $("pay-back").onclick = function () { show(needsVisit() ? "s-visit" : "s-obj"); };
+  $("offer").onclick = function (e) { e.preventDefault(); openLink(S.offer); };
+  $("pay").onclick = function () {
+    err("pay-error", "");
+    var email = $("email").value.trim();
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err("pay-error", "Проверьте адрес почты."); return; }
+    var b = $("pay"); b.disabled = true; b.textContent = "⏳ Создаём ссылку на оплату…";
+    post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), works: $("works").value.trim(),
+                    project: S.project, phone: $("phone").value.trim(), email: email,
+                    visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null })
+    .then(function (r) {
+      b.disabled = false; summary();
+      if (!r.ok) {
+        err("pay-error", r.error || "Не получилось. Попробуйте ещё раз.");
+        if (r.busy) fetch(API + "config").then(function (x) { return x.json(); }).then(function (c) { S.busy = c.busy || {}; S.slot = ""; renderCal(); renderSlots(); updVisit(); show("s-visit"); });
+        return;
+      }
+      S.order = r.order_id; S.payUrl = r.pay_url || "";
+      $("done-summary").textContent = "🧾 Заказ " + r.order_id + "\n" + picked().map(function (s) { return "• " + s.short + " — " + rub(s.price); }).join("\n") + "\n💰 Итого: " + rub(r.price);
+      if (r.test) {
+        $("done-icon").textContent = "🧪"; $("done-title").textContent = "Просмотр: оплата выключена";
+        $("done-text").textContent = "В настоящем приложении здесь откроется оплата ЮKassa, а в чат с ботом придёт заказ с кнопкой «Оплатить».";
+        $("pay-again").classList.add("hidden");
+      } else {
+        $("done-text").textContent = (r.again ? "Этот заказ уже создан — даём ту же ссылку. " : "")
+          + "Оплатите заказ на странице ЮKassa. Оплата подтвердится сама в течение минуты. Ссылка действует 1 час. Заказ с кнопкой оплаты продублировали в чат с ботом.";
+        openLink(S.payUrl); watch();
+      }
+      show("s-done");
+    }).catch(function () { b.disabled = false; summary(); err("pay-error", "Нет связи с сервером. Попробуйте ещё раз."); });
+  };
+  $("pay-again").onclick = function () { if (S.payUrl) openLink(S.payUrl); };
+  $("close").onclick = function () { try { if (TG) { TG.close(); return; } } catch (e) {} history.back(); };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) { b.onclick = function () { show(b.getAttribute("data-back")); }; });
+
+  var timer = null;
+  function watch() {
+    clearInterval(timer);
+    timer = setInterval(function () {
+      post("status", { order_id: S.order }).then(function (r) {
+        if (r.ok && ["paid", "scheduled", "done"].indexOf(r.status) >= 0) {
+          clearInterval(timer);
+          $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена";
+          $("done-text").textContent = "Заказ в работе. " + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Подробности и документы — в чате с ботом.";
+          $("pay-again").classList.add("hidden");
+        } else if (r.ok && r.status === "cancelled") {
+          clearInterval(timer);
+          $("done-icon").textContent = "⌛"; $("done-title").textContent = "Ссылка на оплату истекла";
+          $("done-text").textContent = "Деньги не списаны. Заказ сохранён: оплатить можно кнопкой в чате с ботом.";
+          $("pay-again").classList.add("hidden");
+        }
+      }).catch(function () {});
+    }, 5000);
+  }
+
+  window.VV = { post: post, show: show, openLink: openLink, INIT: INIT, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate };
+
+  // --- старт ---
+  if (TG) { TG.ready(); TG.expand(); }
+  if (PREVIEW) $("preview-note").classList.remove("hidden");
+  fetch(API + "config").then(function (r) { return r.json(); }).then(function (c) {
+    S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url;
+    renderSvc();
+  }).catch(function () { $("svc-list").textContent = "Нет связи с сервером. Закройте и откройте приложение ещё раз."; });
+})();
