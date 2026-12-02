@@ -7,7 +7,7 @@
   var MAX_BOT = "https://max.ru/id780453702801_4_bot";
   var INIT = TG ? TG.initData : MX ? MX.initData : "";
   var PREVIEW = INIT ? "" : (Q.get("preview") || "");
-  var API = "https://vvod-app.152-53-60-176.nip.io/api/";
+  var API = "https://rinazolotareva.ru/vvod-api/";  // посредник на reg.ru: адрес нашего сервера из России не открывается (02.12.2026)
   var SITE = "https://kristall2002-art.github.io/vvod-spb/";
   var MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
   var MONTHS_N = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
@@ -143,7 +143,7 @@
     var fd = new FormData(); var a = auth({});
     Object.keys(a).forEach(function (k) { fd.append(k, a[k]); });
     if (S.order) fd.append("order_id", S.order);
-    Array.prototype.forEach.call(fs, function (f) { fd.append("files", f, f.name); });
+    Array.prototype.forEach.call(fs, function (f) { fd.append("files[]", f, f.name); });
     var st = $("file-status"); st.className = "status"; st.textContent = "⏳ Загружаем…"; st.classList.remove("hidden");
     fetch(API + "upload", { method: "POST", body: fd }).then(function (r) { return r.json(); }).then(function (d) {
       $("file").value = "";
