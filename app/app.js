@@ -1,12 +1,16 @@
 (function () {
   "use strict";
-  var TG = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData ? window.Telegram.WebApp : null;
+  // Telegram: по платформе, а не по initData — с зелёной кнопки под полем ввода Telegram initData не даёт (02.12.2026)
+  var TGW = window.Telegram && window.Telegram.WebApp;
+  var TG = TGW && (TGW.initData || (TGW.platform && TGW.platform !== "unknown")) ? TGW : null;
   var MX = !TG && window.WebApp && window.WebApp.initData ? window.WebApp : null;  // MAX (st.max.ru/js/max-web-app.js)
   var Q = new URLSearchParams(location.search);
   var PLATFORM = TG ? "tg" : MX ? "max" : (Q.get("p") === "max" ? "max" : "tg");
   var MAX_BOT = "https://max.ru/id780453702801_4_bot";
   var INIT = TG ? TG.initData : MX ? MX.initData : "";
-  var PREVIEW = INIT ? "" : (Q.get("preview") || "");
+  var TK = Q.get("tk") || "";  // ключ запуска от бота: клиент узнаётся и без initData
+  var AUTH = !!(INIT || TK);
+  var PREVIEW = AUTH ? "" : (Q.get("preview") || "");
   var API = "https://rinazolotareva.ru/vvod-api/";  // посредник на reg.ru: адрес нашего сервера из России не открывается (02.12.2026)
   var SITE = "https://kristall2002-art.github.io/vvod-spb/";
   var MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
@@ -31,7 +35,7 @@
     $(id).classList.remove("hidden"); window.scrollTo(0, 0);
     var st = $(id).querySelector(".steps"); if (st && STEP_OF[id]) { st.innerHTML = stepsHtml(STEP_OF[id]); st.classList.toggle("many", needsVisit()); }
   }
-  function auth(o) { o.platform = PLATFORM; o.initData = INIT; if (PREVIEW) o.preview = PREVIEW; return o; }
+  function auth(o) { o.platform = PLATFORM; o.initData = INIT; if (TK) o.tk = TK; if (PREVIEW) o.preview = PREVIEW; return o; }
   function post(path, body) {
     return fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(auth(body)) })
       .then(function (r) { return r.json(); });
@@ -60,7 +64,7 @@
   function total() { return picked().reduce(function (a, s) { return a + s.price; }, 0); }
   function needsVisit() { return picked().some(function (s) { return s.visit; }); }
   function needsProject() { return picked().some(function (s) { return s.project; }); }
-  // --- телефон в самом начале: «Поделиться телефоном» (requestContact → контакт приходит боту, приложение опрашивает сервер), как у Ольги
+  // --- телефон на шаге 2, после выбора услуг (слово Сергея 02.12.2026): «Поделиться телефоном» (requestContact → контакт приходит боту, приложение опрашивает сервер), как у Ольги
   function renderPhone() {
     var have = !!S.phone;
     $("phone-ask").classList.toggle("hidden", have); $("phone-have").classList.toggle("hidden", !have);
@@ -82,7 +86,7 @@
     var ph = normPhone(phoneTyped());
     if (!ph) { err("phone-err", phoneTyped() ? "Не похоже на номер. Например: 8\u00a0921\u00a0123\u201145\u201167 или 123\u201145\u201167" : "Впишите номер телефона."); return; }
     err("phone-err", ""); S.phone = ph; renderPhone();
-    if (INIT) post("phone", { phone: ph }).catch(function () {});
+    if (AUTH) post("phone", { phone: ph }).catch(function () {});
   }
   function pollPhone(n) {
     post("whoami", {}).then(function (r) {
@@ -148,7 +152,6 @@
     b.disabled = !n; b.textContent = n ? "Далее" : "Отметьте услугу";
   }
   $("to-obj").onclick = function () {
-    if (!S.phone && phoneTyped()) savePhone();  // вписал номер, но «Сохранить» не нажал
     $("proj-box").classList.toggle("hidden", !needsProject());
     $("obj-h").textContent = needsProject() ? "Проект и квартира" : "Квартира";
     show("s-obj");
@@ -172,6 +175,8 @@
   };
   $("to-visit").onclick = function () {
     err("obj-error", "");
+    if (!S.phone && phoneTyped()) savePhone();  // вписал номер, но «Сохранить» не нажал
+    if (!S.phone) { err("obj-error", "Нужен телефон — поделитесь им кнопкой вверху или впишите номер."); return; }
     if ($("addr").value.trim().length < 5) { err("obj-error", "Напишите точный адрес квартиры — как в проекте."); return; }
     if (needsProject()) {
       if ($("project_code").value.trim().length < 2) { err("obj-error", "Укажите шифр проекта, согласованного в МВК."); return; }
@@ -180,7 +185,6 @@
       if (!$("works_end").value) { err("obj-error", "Укажите дату окончания работ."); return; }
       if ($("works_end").value < $("project_date").value) { err("obj-error", "Дата окончания работ раньше даты согласования проекта — проверьте даты."); return; }
     }
-    if (!S.phone) { err("obj-error", "Нужен телефон — вернитесь на первый шаг и поделитесь им или напишите номер."); return; }
     if (needsVisit()) { renderCal(); show("s-visit"); } else { summary(); show("s-pay"); }
   };
 
@@ -302,7 +306,7 @@
     }, 5000);
   }
 
-  window.VV = { post: post, show: show, openLink: openLink, INIT: INIT, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate };
+  window.VV = { post: post, show: show, openLink: openLink, INIT: INIT || TK, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate };
 
   // --- старт ---
   $("how-btn").onclick = function () { $("how").classList.toggle("hidden"); };
@@ -312,7 +316,7 @@
   fetch(API + "config").then(function (r) { return r.json(); }).then(function (c) {
     S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url; S.bot = c.bot || "";
     renderSvc(); show("s-svc"); renderPhone();
-    if (INIT) { post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
+    if (AUTH) { post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
                 post("whoami", {}).then(function (r) { if (r.phone) { S.phone = r.phone; renderPhone(); } if (r.tester) $("promo-box").classList.remove("hidden"); }).catch(function () {}); }
   }).catch(function () { $("svc-list").textContent = "Нет связи с сервером. Закройте и откройте приложение ещё раз."; });
 })();

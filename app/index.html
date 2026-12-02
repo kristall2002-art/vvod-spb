@@ -19,23 +19,13 @@ document.write(/[?&]p=max(&|$)/.test(location.search) ? '<script src="https://st
     <p>Документы для приёмки перепланировки квартиры в Петербурге, когда работы уже сделаны.</p>
   </div>
   <div class="steps"></div>
-  <div id="phone-box" class="pbox">
-    <div id="phone-ask">
-      <p class="muted">Телефон нужен для связи и чтобы передать вам документы.</p>
-      <button class="main pay" id="phone-share" type="button">📞 Поделиться телефоном</button>
-      <p class="muted small or">или впишите номер — любой записью, можно городской:</p>
-      <div class="prow"><input type="tel" id="phone" class="field" placeholder="8 921 123-45-67" autocomplete="tel" inputmode="tel"><button class="ghost" id="phone-save" type="button">Сохранить</button></div>
-      <div id="phone-err" class="status err hidden"></div>
-    </div>
-    <div id="phone-have" class="hidden">📞 <b id="phone-val"></b> <button class="link" id="phone-change" type="button">изменить</button></div>
-  </div>
   <h2>Что заказать?</h2>
   <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Бумажные документы доставляем через Ozon Доставку.</p>
   <div id="svc-list" class="list"></div>
   <div id="my-box" class="hidden"><h2>Ваши заказы</h2><div id="my-list" class="list"></div></div>
   <button class="link" id="how-btn" type="button">Как это работает</button>
-  <div id="how" class="note hidden">1. Делитесь телефоном и отмечаете услуги.
-2. Для пакета документов пишете адрес как в проекте, шифр проекта, согласованного в МВК, проектную организацию и даты — всё делается удалённо.
+  <div id="how" class="note hidden">1. Отмечаете услуги.
+2. Оставляете телефон. Для пакета документов пишете адрес как в проекте, шифр проекта, согласованного в МВК, проектную организацию и даты — всё делается удалённо.
 3. Для переобмера выбираете день и время выезда кадастрового инженера.
 4. Оплачиваете одним платежом на странице ЮKassa. Чек придёт на почту, если укажете её.
 5. Готовые документы присылаем в чат с ботом, бумажные экземпляры — через Ozon Доставку. Сроки уточним после заказа. Вопрос — напишите в чат с ботом.</div>
@@ -46,6 +36,16 @@ document.write(/[?&]p=max(&|$)/.test(location.search) ? '<script src="https://st
 <section id="s-obj" class="screen hidden">
   <div class="steps"></div>
   <h2 id="obj-h">Проект и квартира</h2>
+  <div id="phone-box" class="pbox">
+    <div id="phone-ask">
+      <p class="muted">Телефон нужен для связи и чтобы передать вам документы.</p>
+      <button class="main pay" id="phone-share" type="button">📞 Поделиться телефоном</button>
+      <p class="muted small or">или впишите номер — любой записью, можно городской:</p>
+      <div class="prow"><input type="tel" id="phone" class="field" placeholder="8 921 123-45-67" autocomplete="tel" inputmode="tel"><button class="ghost" id="phone-save" type="button">Сохранить</button></div>
+      <div id="phone-err" class="status err hidden"></div>
+    </div>
+    <div id="phone-have" class="hidden">📞 <b id="phone-val"></b> <button class="link" id="phone-change" type="button">изменить</button></div>
+  </div>
   <label class="lbl">Точный адрес квартиры <span class="muted small">— как написано в проекте</span></label>
   <input type="text" id="addr" class="field" placeholder="Санкт-Петербург, Невский пр., д. 10, кв. 5" autocomplete="street-address">
   <div id="proj-box">
@@ -128,7 +128,7 @@ document.write(/[?&]p=max(&|$)/.test(location.search) ? '<script src="https://st
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
