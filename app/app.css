@@ -102,7 +102,7 @@ button.ghost{background:var(--chip);color:var(--ink);flex:0 0 auto;padding:14px 
 .day{padding:10px 0;border-bottom:1px solid var(--line)}.day b{display:block}.day .v{font-size:14px;color:var(--text);margin-top:3px}
 .link{background:none;border:0;color:var(--blue);padding:10px 0 0;text-align:left;font-size:15px;cursor:pointer}
 .note{margin:8px 0 0;padding:12px;border-radius:12px;background:var(--bg2);color:var(--text);font-size:14px;white-space:pre-line}
-.svc .write{display:inline-block;margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--chip);color:var(--blue);font-size:13px;font-weight:600;text-decoration:none}
+.svc .write{display:table;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--chip);color:var(--blue);font-size:13px;font-weight:600;text-decoration:none}
 .my{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);font-size:14px}.my b{display:block}
 .pbox{margin:4px 0 12px;padding:12px;border-radius:14px;background:var(--bg2);border:1.5px solid var(--line)}
 .pbox .muted{margin:0 0 8px}.pbox button.main{width:100%;padding:13px}.pbox .link{padding:8px 0 0}

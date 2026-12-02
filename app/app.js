@@ -80,7 +80,7 @@
   }
   function savePhone() {
     var ph = normPhone(phoneTyped());
-    if (!ph) { err("phone-err", phoneTyped() ? "Не похоже на номер. Например: 8 921 123-45-67 или 123-45-67" : "Впишите номер телефона."); return; }
+    if (!ph) { err("phone-err", phoneTyped() ? "Не похоже на номер. Например: 8\u00a0921\u00a0123\u201145\u201167 или 123\u201145\u201167" : "Впишите номер телефона."); return; }
     err("phone-err", ""); S.phone = ph; renderPhone();
     if (INIT) post("phone", { phone: ph }).catch(function () {});
   }
@@ -128,7 +128,7 @@
       if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → кнопка в чат с ботом
         var w = document.createElement("a"); w.className = "write"; w.textContent = "Написать"; w.href = "#";
         w.onclick = function (e) { e.preventDefault(); e.stopPropagation(); writeUs(); };
-        l.querySelector("div").appendChild(w);
+        l.querySelector(".row > div").appendChild(w);  // под описанием: в ряду с ценой на узком экране сжимал заголовок в столбик
       }
       l.querySelector(".price").textContent = rub(s.price);
       var cb = l.querySelector("input"); cb.checked = S.picked.indexOf(s.code) >= 0;
