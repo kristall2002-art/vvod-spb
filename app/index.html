@@ -92,6 +92,10 @@ document.write(/[?&]p=max(&|$)/.test(location.search) ? '<script src="https://st
   <div class="summary cart" id="summary"></div>
   <label class="lbl">Почта для чека <span class="muted small">— по желанию</span></label>
   <input type="email" id="email" class="field" placeholder="name@mail.ru" autocomplete="email">
+  <div id="promo-box" class="hidden">
+    <label class="lbl">Промокод <span class="muted small">— для пробного заказа, без денег</span></label>
+    <input type="text" id="promo" class="field" placeholder="VVOD-0000" autocomplete="off" autocapitalize="characters">
+  </div>
   <p class="muted small">Нажимая «Оплатить», вы принимаете <a href="#" id="offer">договор оферты и политику персональных данных</a>.</p>
   <div id="pay-error" class="status err hidden"></div>
   <div class="spacer"></div>
@@ -124,7 +128,7 @@ document.write(/[?&]p=max(&|$)/.test(location.search) ? '<script src="https://st
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>

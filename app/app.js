@@ -236,19 +236,22 @@
     p.textContent = "🏠 " + $("addr").value.trim() + (needsProject() ? "\n📐 Проект " + $("project_code").value.trim() + " · " + $("project_org").value.trim() + "\n📅 Согласован " + ruDate($("project_date").value) + ", работы окончены " + ruDate($("works_end").value) : "")
       + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "") + "\n📦 Бумажные документы — через Ozon Доставку";
     box.appendChild(p);
-    $("pay").textContent = "Оплатить " + rub(total());
+    payLabel();
   }
+  function payLabel() { $("pay").textContent = $("promo").value.trim() ? "Оплатить промокодом" : "Оплатить " + rub(total()); }
+  $("promo").oninput = function () { err("pay-error", ""); payLabel(); };
   $("pay-back").onclick = function () { show(needsVisit() ? "s-visit" : "s-obj"); };
   $("offer").onclick = function (e) { e.preventDefault(); openLink(S.offer); };
   $("pay").onclick = function () {
     err("pay-error", "");
     var email = $("email").value.trim();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err("pay-error", "Проверьте адрес почты."); return; }
-    var b = $("pay"); b.disabled = true; b.textContent = "⏳ Создаём ссылку на оплату…";
+    var promo = $("promo").value.trim();
+    var b = $("pay"); b.disabled = true; b.textContent = promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
                     project_date: $("project_date").value, works_end: $("works_end").value,
-                    visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null })
+                    visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo })
     .then(function (r) {
       b.disabled = false; summary();
       if (!r.ok) {
@@ -258,7 +261,12 @@
       }
       S.order = r.order_id; S.payUrl = r.pay_url || "";
       $("done-summary").textContent = "🧾 Заказ " + r.order_id + "\n" + picked().map(function (s) { return "• " + s.short + " — " + rub(s.price); }).join("\n") + "\n💰 Итого: " + rub(r.price);
-      if (r.test) {
+      if (r.promo) {
+        $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена — проба";
+        $("done-text").textContent = "Промокод: деньги не списывались, заказ пробный, исполнителям ничего не ушло. "
+          + "В чат с ботом пришло то же сообщение, что получит клиент после настоящей оплаты.";
+        $("pay-again").classList.add("hidden");
+      } else if (r.test) {
         $("done-icon").textContent = "🧪"; $("done-title").textContent = "Просмотр: оплата выключена";
         $("done-text").textContent = "В настоящем приложении здесь откроется оплата ЮKassa, а в чат с ботом придёт заказ с кнопкой «Оплатить».";
         $("pay-again").classList.add("hidden");
@@ -305,6 +313,6 @@
     S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url; S.bot = c.bot || "";
     renderSvc(); show("s-svc"); renderPhone();
     if (INIT) { post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
-                post("whoami", {}).then(function (r) { if (r.phone) { S.phone = r.phone; renderPhone(); } }).catch(function () {}); }
+                post("whoami", {}).then(function (r) { if (r.phone) { S.phone = r.phone; renderPhone(); } if (r.tester) $("promo-box").classList.remove("hidden"); }).catch(function () {}); }
   }).catch(function () { $("svc-list").textContent = "Нет связи с сервером. Закройте и откройте приложение ещё раз."; });
 })();
