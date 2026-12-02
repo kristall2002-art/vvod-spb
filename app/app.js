@@ -68,7 +68,22 @@
     if (have) $("phone-val").textContent = S.phone;
   }
   function phoneTyped() { return $("phone").value.trim(); }
-  function showPhoneInput() { $("phone-row").classList.remove("hidden"); $("phone").focus(); }
+  function showPhoneInput() { $("phone").focus(); }
+  // номер любой записью: 8 921…, +7 921…, 921… без кода, со скобками и дефисами; 7 цифр — городской петербургский (812)
+  function normPhone(v) {
+    var plus = /^\s*\+/.test(v), d = String(v).replace(/\D/g, "");
+    if (d.length === 11 && (d[0] === "8" || d[0] === "7")) d = d.slice(1);
+    else if (d.length === 7) d = "812" + d;
+    else if (plus && d.length >= 11 && d.length <= 15) return "+" + d;  // номер другой страны — как есть
+    if (d.length !== 10) return "";
+    return "+7 " + d.slice(0, 3) + " " + d.slice(3, 6) + "-" + d.slice(6, 8) + "-" + d.slice(8);
+  }
+  function savePhone() {
+    var ph = normPhone(phoneTyped());
+    if (!ph) { err("phone-err", phoneTyped() ? "Не похоже на номер. Например: 8 921 123-45-67 или 123-45-67" : "Впишите номер телефона."); return; }
+    err("phone-err", ""); S.phone = ph; renderPhone();
+    if (INIT) post("phone", { phone: ph }).catch(function () {});
+  }
   function pollPhone(n) {
     post("whoami", {}).then(function (r) {
       if (r.phone) { S.phone = r.phone; renderPhone(); return; }
@@ -95,9 +110,10 @@
     if (typeof o === "object") { for (var k in o) { var f = findPhone(o[k]); if (f) return f; } }
     return "";
   }
-  $("phone-manual").onclick = showPhoneInput;
-  $("phone").onchange = $("phone").onkeyup = function () { if (/^[+\d][\d\s()\-]{9,19}$/.test(phoneTyped())) { S.phone = phoneTyped(); renderPhone(); } };
-  $("phone-change").onclick = function () { S.phone = ""; renderPhone(); showPhoneInput(); };
+  $("phone-save").onclick = savePhone;
+  $("phone").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); savePhone(); } };
+  $("phone").oninput = function () { err("phone-err", ""); };
+  $("phone-change").onclick = function () { $("phone").value = S.phone; S.phone = ""; renderPhone(); showPhoneInput(); };
   function ruDate(iso) { var d = new Date(iso + "T12:00:00"); return WD[(d.getDay() + 6) % 7] + ", " + d.getDate() + " " + MONTHS[d.getMonth()]; }
   function err(id, text) { var e = $(id); if (!text) { e.classList.add("hidden"); return; } e.textContent = text; e.classList.remove("hidden"); }
 
@@ -129,9 +145,10 @@
     var b = $("to-obj"), n = S.picked.length;
     $("svc-list").classList.toggle("need", !n);
     var st = $("s-svc").querySelector(".steps"); if (st) st.innerHTML = stepsHtml(1);  // шагов 3 или 4 — смотря нужен ли выезд
-    b.disabled = !n; b.textContent = n ? "Далее — " + (needsProject() ? "проект и квартира" : "квартира") + " · " + rub(total()) : "Отметьте услугу";
+    b.disabled = !n; b.textContent = n ? "Далее" : "Отметьте услугу";
   }
   $("to-obj").onclick = function () {
+    if (!S.phone && phoneTyped()) savePhone();  // вписал номер, но «Сохранить» не нажал
     $("proj-box").classList.toggle("hidden", !needsProject());
     $("obj-h").textContent = needsProject() ? "Проект и квартира" : "Квартира";
     show("s-obj");
@@ -206,7 +223,7 @@
   function updVisit() {
     var b = $("to-pay");
     b.disabled = !(S.date && S.slot);
-    b.textContent = S.date && S.slot ? "Далее — оплата" : (S.date ? "Выберите время" : "Выберите день");
+    b.textContent = S.date && S.slot ? "Далее" : (S.date ? "Выберите время" : "Выберите день");
   }
   $("to-pay").onclick = function () { summary(); show("s-pay"); };
 
@@ -217,7 +234,7 @@
     var t = document.createElement("div"); t.className = "sum"; t.innerHTML = "<span>Итого, одной оплатой</span><b></b>"; t.lastChild.textContent = rub(total()); box.appendChild(t);
     var p = document.createElement("p"); p.className = "muted small";
     p.textContent = "🏠 " + $("addr").value.trim() + (needsProject() ? "\n📐 Проект " + $("project_code").value.trim() + " · " + $("project_org").value.trim() + "\n📅 Согласован " + ruDate($("project_date").value) + ", работы окончены " + ruDate($("works_end").value) : "")
-      + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "");
+      + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "") + "\n📦 Бумажные документы — через Ozon Доставку";
     box.appendChild(p);
     $("pay").textContent = "Оплатить " + rub(total());
   }
