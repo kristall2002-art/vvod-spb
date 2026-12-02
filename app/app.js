@@ -29,7 +29,7 @@
   function show(id) {
     Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
     $(id).classList.remove("hidden"); window.scrollTo(0, 0);
-    var st = $(id).querySelector(".steps"); if (st && STEP_OF[id]) st.innerHTML = stepsHtml(STEP_OF[id]);
+    var st = $(id).querySelector(".steps"); if (st && STEP_OF[id]) { st.innerHTML = stepsHtml(STEP_OF[id]); st.classList.toggle("many", needsVisit()); }
   }
   function auth(o) { o.platform = PLATFORM; o.initData = INIT; if (PREVIEW) o.preview = PREVIEW; return o; }
   function post(path, body) {
@@ -144,7 +144,7 @@
   function updSvc() {
     var b = $("to-obj"), n = S.picked.length;
     $("svc-list").classList.toggle("need", !n);
-    var st = $("s-svc").querySelector(".steps"); if (st) st.innerHTML = stepsHtml(1);  // шагов 3 или 4 — смотря нужен ли выезд
+    var st = $("s-svc").querySelector(".steps"); if (st) { st.innerHTML = stepsHtml(1); st.classList.toggle("many", needsVisit()); }  // шагов 3 или 4 — смотря нужен ли выезд
     b.disabled = !n; b.textContent = n ? "Далее" : "Отметьте услугу";
   }
   $("to-obj").onclick = function () {

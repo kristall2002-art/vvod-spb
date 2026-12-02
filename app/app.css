@@ -27,7 +27,9 @@ h2{font-size:19px;margin:10px 0 4px}
 .steps .sp.done i{background:var(--ok);border-color:var(--ok);color:var(--okink)}
 .steps b{flex:1;height:2px;border-radius:1px;background:var(--line);min-width:6px}
 .steps b.done{background:var(--ok)}
+.steps{max-width:100%;overflow:hidden}  /* шапка шагов никогда не расширяет страницу */
 @media (max-width:350px){.steps .sp:not(.cur) span{display:none}}
+@media (max-width:460px){.steps.many .sp:not(.cur) span{display:none}}  /* 4 шага (с выездом) на телефоне: подпись только у текущего */
 .list{display:flex;flex-direction:column;gap:8px}
 /* карточка услуги: квадратик-галочка, выбранная — зелёная */
 .svc{display:block;position:relative;padding:12px 12px 12px 48px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);cursor:pointer;box-shadow:0 8px 20px -18px rgba(22,33,58,.6)}
