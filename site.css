@@ -32,3 +32,4 @@ footer{background:var(--blue2);color:rgba(255,255,255,.8);padding:26px 0;font-si
 footer a{color:#fff}footer .row{margin:4px 0}
 @media (prefers-color-scheme:dark){:root{--ink:#edf1f8;--text:#b9c5da;--blue:#8fb4e6;--line:#2b3b5a;--bg:#0f1729;--bg2:#1a2640;--okbg:#10292c;--card:#18243c}
   nav,footer{background:#0a1020}.hero{background:linear-gradient(160deg,#16294a,#24497a)}}
+.muted{color:var(--text,#4c5d7c);font-size:15px}

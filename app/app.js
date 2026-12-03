@@ -54,6 +54,13 @@
       d.innerHTML = "<b></b><span></span>";
       d.firstChild.textContent = o.id + " · " + rub(o.price) + " · " + o.status_ru;
       d.lastChild.textContent = o.services_ru.join(", ") + (o.visit_ru ? " · выезд " + o.visit_ru : "");
+      if (o.progress) {  // срок готовности: прошло / осталось (слово Сергея 03.12.2026)
+        var pr = document.createElement("div"); pr.className = "prog" + (o.progress.ready ? " ready" : "");
+        pr.innerHTML = '<div class="bar"><i></i></div><small></small>';
+        pr.querySelector("i").style.width = o.progress.pct + "%"; pr.querySelector("small").textContent = o.progress.text;
+        d.appendChild(pr);
+      }
+      if (o.delivery) { var dl = document.createElement("small"); dl.className = "dl"; dl.textContent = "📦 Доставка: " + o.delivery; d.appendChild(dl); }
       if (o.pay_url) { var a = document.createElement("a"); a.href = "#"; a.textContent = " Оплатить"; a.onclick = function (e) { e.preventDefault(); openLink(o.pay_url); }; d.lastChild.appendChild(a); }
       box.appendChild(d);
     });
@@ -129,6 +136,18 @@
       l.innerHTML = '<input type="checkbox"><div class="row"><div><b></b><small></small></div><span class="price"></span></div>';
       l.querySelector("b").textContent = (i + 1) + ". " + s.title;
       l.querySelector("small").textContent = s.about + (s.visit ? " Нужен выезд кадастрового инженера." : "");
+      if (s.includes) {  // «Что входит в пакет» — раскрывается по нажатию (слово Сергея 03.12.2026)
+        var t = document.createElement("a"); t.className = "write inc-btn"; t.href = "#"; t.textContent = "Что входит в пакет ▾";
+        var box = document.createElement("div"); box.className = "inc hidden";
+        s.includes.forEach(function (g) {
+          var h = document.createElement("b"); h.textContent = g[0]; box.appendChild(h);
+          var ul = document.createElement("ol"); g[1].forEach(function (x) { var li = document.createElement("li"); li.textContent = x; ul.appendChild(li); }); box.appendChild(ul);
+        });
+        if (s.includes_note) { var n = document.createElement("p"); n.textContent = s.includes_note; box.appendChild(n); }
+        t.onclick = function (e) { e.preventDefault(); e.stopPropagation(); var open = box.classList.toggle("hidden"); t.textContent = open ? "Что входит в пакет ▾" : "Свернуть ▴"; };
+        box.onclick = function (e) { e.preventDefault(); e.stopPropagation(); };
+        var col = l.querySelector(".row > div"); col.appendChild(t); col.appendChild(box);
+      }
       if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → кнопка в чат с ботом
         var w = document.createElement("a"); w.className = "write"; w.textContent = "Написать"; w.href = "#";
         w.onclick = function (e) { e.preventDefault(); e.stopPropagation(); writeUs(); };
@@ -182,7 +201,7 @@
       if ($("project_code").value.trim().length < 2) { err("obj-error", "Укажите шифр проекта, согласованного в МВК."); return; }
       if ($("project_org").value.trim().length < 2) { err("obj-error", "Укажите проектную организацию — кто сделал проект."); return; }
       if (!$("project_date").value) { err("obj-error", "Укажите дату согласования проекта."); return; }
-      if (!$("works_end").value) { err("obj-error", "Укажите дату окончания работ."); return; }
+      if (!$("works_start").value || !$("works_end").value) { err("obj-error", "Выберите на календаре начало и конец работ."); $("period").classList.add("need"); return; }
       if ($("works_end").value < $("project_date").value) { err("obj-error", "Дата окончания работ раньше даты согласования проекта — проверьте даты."); return; }
     }
     if (needsVisit()) { renderCal(); show("s-visit"); } else { summary(); show("s-pay"); }
@@ -237,8 +256,9 @@
     picked().forEach(function (s) { var d = document.createElement("div"); d.innerHTML = "<span></span><b></b>"; d.firstChild.textContent = s.short; d.lastChild.textContent = rub(s.price); box.appendChild(d); });
     var t = document.createElement("div"); t.className = "sum"; t.innerHTML = "<span>Итого, одной оплатой</span><b></b>"; t.lastChild.textContent = rub(total()); box.appendChild(t);
     var p = document.createElement("p"); p.className = "muted small";
-    p.textContent = "🏠 " + $("addr").value.trim() + (needsProject() ? "\n📐 Проект " + $("project_code").value.trim() + " · " + $("project_org").value.trim() + "\n📅 Согласован " + ruDate($("project_date").value) + ", работы окончены " + ruDate($("works_end").value) : "")
-      + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "") + "\n📦 Бумажные документы — через Ozon Доставку";
+    p.textContent = "🏠 " + $("addr").value.trim() + (needsProject() ? "\n📐 Проект " + $("project_code").value.trim() + " · " + $("project_org").value.trim() + "\n📅 Согласован " + ruDate($("project_date").value) + "\n🛠 Работы: " + ruDate($("works_start").value) + " — " + ruDate($("works_end").value) : "")
+      + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "")
+      + (needsProject() ? "\n⏱ Пакет готовим 3 дня" : "") + "\n📦 Доставка — Ozon или Яндекс Доставкой: адрес спросим, когда документы будут готовы";
     box.appendChild(p);
     payLabel();
   }
@@ -254,7 +274,7 @@
     var b = $("pay"); b.disabled = true; b.textContent = promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
-                    project_date: $("project_date").value, works_end: $("works_end").value,
+                    project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value,
                     visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo })
     .then(function (r) {
       b.disabled = false; summary();
@@ -294,7 +314,8 @@
         if (r.ok && ["paid", "scheduled", "done"].indexOf(r.status) >= 0) {
           clearInterval(timer);
           $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена";
-          $("done-text").textContent = "Заказ в работе. " + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Подробности и документы — в чате с ботом.";
+          $("done-text").textContent = "Заказ в работе. " + (needsProject() ? "Пакет готовим 3 дня — сколько осталось, видно в «Ваших заказах». " : "")
+            + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Как только документы будут готовы, пришлём их в чат и спросим адрес доставки.";
           $("pay-again").classList.add("hidden");
         } else if (r.ok && r.status === "cancelled") {
           clearInterval(timer);
@@ -307,6 +328,109 @@
   }
 
   window.VV = { post: post, show: show, openLink: openLink, INIT: INIT || TK, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate };
+
+  // --- размер текста A−/A+ и тема ☀/☾ — как у Ольги Шевелевой (слово Сергея 03.12.2026) ---
+  var FSL = [.9, 1, 1.1, 1.2, 1.32, 1.45], FSI = typeof window.__fsi === "number" ? window.__fsi : 1;
+  function fsApply(save) {
+    document.documentElement.style.setProperty("--k", FSL[FSI]);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-fs]"), function (b) { b.disabled = (+b.dataset.fs < 0 && FSI <= 0) || (+b.dataset.fs > 0 && FSI >= FSL.length - 1); });
+    if (save) try { localStorage.setItem("vvod_fs", String(FSI)); } catch (e) {}
+  }
+  var THC = null; try { var tv = localStorage.getItem("vvod_th"); if (tv === "d" || tv === "l") THC = tv; } catch (e) {}
+  function thSys() { try { return !!(window.__thSys && window.__thSys()); } catch (e) { return false; } }
+  function thDark() { return THC === "d" || (THC !== "l" && thSys()); }
+  function thApply() {
+    var d = thDark(), r = document.documentElement; r.classList.toggle("dk", d); r.style.colorScheme = d ? "dark" : "light";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-th]"), function (b) { b.setAttribute("aria-checked", d ? "true" : "false"); });
+    var c = d ? "#0f1729" : "#fbfcfe";
+    if (TG) try { TG.setHeaderColor(c); TG.setBackgroundColor(c); if (TG.isVersionAtLeast && TG.isVersionAtLeast("7.10")) TG.setBottomBarColor(c); } catch (e) {}
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-fs]"), function (b) {
+    b.onclick = function () { var n = Math.max(0, Math.min(FSL.length - 1, FSI + (+b.dataset.fs))); if (n === FSI) return; FSI = n; fsApply(true); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-th]"), function (b) {
+    b.onclick = function () {
+      THC = thDark() ? "l" : "d"; var r = document.documentElement; r.classList.add("thx"); thApply(); setTimeout(function () { r.classList.remove("thx"); }, 380);
+      try { localStorage.setItem("vvod_th", THC); } catch (e) {}
+      if (TG && TG.HapticFeedback) try { TG.HapticFeedback.selectionChanged(); } catch (e) {}
+    };
+  });
+  fsApply(false); thApply();
+
+  // --- период работ: начало и конец на одном календаре, как календарь Ольги (слово Сергея 03.12.2026) ---
+  var W = { a: "", b: "" };
+  function isoOf(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function shortRu(iso) { var d = new Date(iso + "T12:00:00"); return d.getDate() + " " + MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""); }
+  function daysBetween(a, b) { return Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5) + 1; }
+  function dWord(n) { var m = n % 10, h = n % 100; return n + " " + (m === 1 && h !== 11 ? "день" : m >= 2 && m <= 4 && (h < 12 || h > 14) ? "дня" : "дней"); }
+  function wsHint() {
+    var h = $("ws-hint"), b = $("ws-done");
+    if (!W.a) { h.innerHTML = "Нажмите день, когда <b>начались</b> работы"; b.disabled = true; b.textContent = "Выберите начало работ"; }
+    else if (!W.b) { h.innerHTML = "Начало — <b>" + shortRu(W.a) + "</b>. Теперь нажмите день, когда работы <b>закончились</b>"; b.disabled = true; b.textContent = "Выберите конец работ"; }
+    else { h.innerHTML = "<b>" + shortRu(W.a) + " — " + shortRu(W.b) + "</b> · " + dWord(daysBetween(W.a, W.b)); b.disabled = false; b.textContent = "Готово"; }
+  }
+  function wsPaint() {
+    Array.prototype.forEach.call($("ws-scroll").querySelectorAll("button[data-d]"), function (c) {
+      var d = c.getAttribute("data-d"), end = W.b || W.a;
+      c.classList.remove("sel", "in"); c.innerHTML = String(+d.slice(8));
+      if (d === W.a || d === W.b) {
+        c.classList.add("sel");
+        if (W.b && W.a !== W.b) c.innerHTML += "<small>" + (d === W.a ? "начало" : "конец") + "</small>";
+        else if (!W.b) c.innerHTML += "<small>начало</small>";
+      } else if (W.a && W.b && d > W.a && d < W.b) c.classList.add("in");
+    });
+    wsHint();
+  }
+  function wsBuild() {
+    var sc = $("ws-scroll"); sc.innerHTML = "";
+    var now = new Date(), today = isoOf(now);
+    for (var k = 23; k >= 0; k--) {  // два года назад — по текущий месяц: работы уже закончены
+      var first = new Date(now.getFullYear(), now.getMonth() - k, 1), y = first.getFullYear(), m = first.getMonth();
+      var h = document.createElement("div"); h.className = "month"; h.textContent = MONTHS_N[m] + " " + y; sc.appendChild(h);
+      var g = document.createElement("div"); g.className = "grid";
+      for (var i = 0, pad = (first.getDay() + 6) % 7; i < pad; i++) { var e = document.createElement("div"); e.className = "empty"; g.appendChild(e); }
+      for (var d = 1, dim = new Date(y, m + 1, 0).getDate(); d <= dim; d++) {
+        var iso = isoOf(new Date(y, m, d)), c = document.createElement("button"); c.type = "button"; c.setAttribute("data-d", iso); c.textContent = d;
+        if (iso > today) c.disabled = true;
+        if (iso === today) c.classList.add("today");
+        c.onclick = (function (iso) { return function () {
+          if (!W.a || W.b) { W.a = iso; W.b = ""; }
+          else if (iso < W.a) { W.b = W.a; W.a = iso; }
+          else W.b = iso;
+          if (TG && TG.HapticFeedback) try { TG.HapticFeedback.selectionChanged(); } catch (e) {}
+          wsPaint();
+        }; })(iso);
+        g.appendChild(c);
+      }
+      sc.appendChild(g);
+    }
+  }
+  function periodShow() {
+    var a = $("works_start").value, b = $("works_end").value, p = $("period");
+    p.classList.toggle("empty", !(a && b)); p.classList.toggle("ok", !!(a && b)); if (a && b) p.classList.remove("need");
+    $("period-text").textContent = a && b ? shortRu(a) + " — " + shortRu(b) + " · " + dWord(daysBetween(a, b)) : "Выберите на календаре";
+  }
+  $("period").onclick = function () {
+    W.a = $("works_start").value; W.b = $("works_end").value;
+    if (!$("ws-scroll").firstChild) wsBuild();
+    wsPaint(); $("wsheet").classList.remove("hidden");
+    var target = $("ws-scroll").querySelector('button[data-d="' + (W.a || isoOf(new Date())) + '"]');
+    var sc = $("ws-scroll"); sc.scrollTop = target ? Math.max(0, target.offsetTop - sc.clientHeight / 2) : sc.scrollHeight;
+  };
+  $("ws-cancel").onclick = function () { $("wsheet").classList.add("hidden"); };
+  $("ws-reset").onclick = function () { W.a = W.b = ""; wsPaint(); };
+  $("ws-done").onclick = function () {
+    if (!(W.a && W.b)) return;
+    $("works_start").value = W.a; $("works_end").value = W.b; periodShow(); $("wsheet").classList.add("hidden"); err("obj-error", "");
+  };
+
+  // --- обратная связь: «Задать вопрос» на каждом экране клиента (слово Сергея 03.12.2026) ---
+  Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (sc) {
+    if (sc.id === "s-cab") return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "link ask"; b.textContent = "💬 Задать вопрос — ответим в чате с ботом";
+    b.onclick = writeUs;
+    var sp = sc.querySelector(".spacer"); sc.insertBefore(b, sp || null);
+  });
 
   // --- старт ---
   $("how-btn").onclick = function () { $("how").classList.toggle("hidden"); };
