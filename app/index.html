@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
 <main id="app">
@@ -27,9 +27,10 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     <h1>Ввод в эксплуатацию после перепланировки</h1>
     <p>Документы для приёмки перепланировки квартиры в Петербурге, когда работы уже сделаны.</p>
   </div>
+  <div id="todo" class="hidden"></div>
   <div class="steps"></div>
   <h2>Что заказать?</h2>
-  <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Бумажные документы — Ozon или Яндекс Доставкой. Как только документы будут готовы, спросим ваш адрес и доставим прямо туда.</p>
+  <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Доставка бумажных документов входит в стоимость: Ozon за 1–3 дня или, если срочно, курьер Яндекс Доставки по Петербургу. Адрес спросим, когда документы будут готовы.</p>
   <div id="svc-list" class="list"></div>
   <div id="my-box" class="hidden"><h2>Ваши заказы</h2><div id="my-list" class="list"></div></div>
   <button class="link" id="how-btn" type="button">Как это работает</button>
@@ -38,7 +39,8 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 3. Для переобмера выбираете день и время выезда кадастрового инженера.
 4. Оплачиваете одним платежом на странице ЮKassa. Чек придёт на почту, если укажете её.
 5. Пакет готовим 3 дня. Сколько прошло и сколько осталось — в разделе «Ваши заказы» здесь или командой /zakaz в чате с ботом.
-6. Готовые документы присылаем в чат и спрашиваем адрес: бумажный комплект доставим Ozon или Яндекс Доставкой прямо туда.
+6. После оплаты пакета вписываете паспортные данные заказчика для договоров — форма здесь, в приложении.
+7. Готовые документы присылаем в чат и спрашиваем, как доставить бумажный комплект: Ozon за 1–3 дня или срочно курьером Яндекс Доставки. Доставка входит в стоимость.
 Вопрос — кнопка «Задать вопрос» или просто напишите в чат с ботом.</div>
   <div class="spacer"></div>
   <div class="bottom"><button class="main" id="to-obj" disabled>Отметьте услугу</button></div>
@@ -131,6 +133,49 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   </div>
 </section>
 
+<section id="s-pass" class="screen hidden">
+  <h2>Паспортные данные заказчика</h2>
+  <p class="muted" id="pass-order"></p>
+  <p class="muted small">Нужны для договоров с подрядчиком и технадзором. Впишите как в паспорте. Данные уходят прямо на сервер в России и хранятся до 40 дней — пока готовим и передаём документы. Фото паспорта не нужно.</p>
+  <label class="lbl">Фамилия, имя, отчество</label>
+  <input type="text" id="p-fio" class="field" placeholder="Иванова Мария Петровна" autocomplete="name">
+  <div class="two"><div><label class="lbl">Дата рождения</label><input type="date" id="p-birth" class="field"></div>
+  <div><label class="lbl">Место рождения</label><input type="text" id="p-bplace" class="field" placeholder="г. Ленинград"></div></div>
+  <div class="two"><div><label class="lbl">Серия</label><input type="text" id="p-ser" class="field" inputmode="numeric" maxlength="5" placeholder="4000"></div>
+  <div><label class="lbl">Номер</label><input type="text" id="p-num" class="field" inputmode="numeric" maxlength="7" placeholder="123456"></div></div>
+  <div class="two"><div><label class="lbl">Дата выдачи</label><input type="date" id="p-idate" class="field"></div>
+  <div><label class="lbl">Код подразделения</label><input type="text" id="p-code" class="field" inputmode="numeric" maxlength="7" placeholder="780-012"></div></div>
+  <label class="lbl">Кем выдан</label>
+  <input type="text" id="p-iby" class="field" placeholder="ГУ МВД России по г. Санкт-Петербургу и Ленинградской области">
+  <label class="lbl">Адрес регистрации</label>
+  <input type="text" id="p-reg" class="field" placeholder="г. Санкт-Петербург, ул. Садовая, д. 1, кв. 2">
+  <label class="agree"><input type="checkbox" id="p-ok"> <span>Даю <a href="#" id="p-consent">согласие на обработку персональных данных</a> для подготовки договоров по заказу</span></label>
+  <div id="pass-error" class="status err hidden"></div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="ghost" data-back="s-svc">Назад</button>
+    <button class="main pay" id="pass-send">Отправить</button>
+  </div>
+</section>
+
+<section id="s-dlv" class="screen hidden">
+  <h2>Как доставить документы</h2>
+  <p class="muted" id="dlv-order"></p>
+  <p class="muted small">Доставка входит в стоимость, доплачивать ничего не нужно.</p>
+  <div class="list" id="dlv-pick">
+    <label class="svc"><input type="radio" name="dlv" value="ozon"><div class="row"><div><b>📦 Ozon — 1–3 дня</b><small>В пункт выдачи Ozon или домой.</small></div></div></label>
+    <label class="svc"><input type="radio" name="dlv" value="yandex"><div class="row"><div><b>🚀 Яндекс Доставка — срочно</b><small>Курьер привезёт в тот же день. Только по Петербургу.</small></div></div></label>
+  </div>
+  <label class="lbl" id="dlv-lbl">Адрес</label>
+  <input type="text" id="dlv-addr" class="field" placeholder="Город, улица, дом, квартира или адрес пункта Ozon">
+  <div id="dlv-error" class="status err hidden"></div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="ghost" data-back="s-svc">Назад</button>
+    <button class="main" id="dlv-send">Сохранить</button>
+  </div>
+</section>
+
 <div id="wsheet" class="wsheet hidden" role="dialog" aria-label="Период работ">
   <div class="top"><button type="button" id="ws-cancel">Отмена</button><b>Период работ</b><button type="button" id="ws-reset">Сбросить</button></div>
   <div class="hint" id="ws-hint"></div>
@@ -148,7 +193,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>

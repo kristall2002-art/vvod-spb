@@ -61,11 +61,91 @@
         d.appendChild(pr);
       }
       if (o.delivery) { var dl = document.createElement("small"); dl.className = "dl"; dl.textContent = "📦 Доставка: " + o.delivery; d.appendChild(dl); }
+      if (o.passport === "done") { var pd = document.createElement("small"); pd.className = "dl"; pd.textContent = "🪪 Паспортные данные получены"; d.appendChild(pd); }
       if (o.pay_url) { var a = document.createElement("a"); a.href = "#"; a.textContent = " Оплатить"; a.onclick = function (e) { e.preventDefault(); openLink(o.pay_url); }; d.lastChild.appendChild(a); }
       box.appendChild(d);
     });
     $("my-box").classList.remove("hidden");
+    renderTodo(list);
   }
+  // --- что ждёт клиента по оплаченным заказам: паспорт для договора, выбор доставки — карточками вверху первого экрана ---
+  var MY = [];
+  function renderTodo(list) {
+    MY = list || []; var box = $("todo"); box.innerHTML = "";
+    MY.forEach(function (o) {
+      if (o.passport === "need") todoCard(box, "🪪 Заказ " + o.id + ": для договоров нужны паспортные данные заказчика", "Вписать паспортные данные", function () { openPass(o.id); });
+      if (o.delivery_ask) todoCard(box, "📦 Заказ " + o.id + ": документы готовы. Выберите, как доставить", "Выбрать доставку", function () { openDlv(o); });
+    });
+    box.classList.toggle("hidden", !box.firstChild);
+  }
+  function todoCard(box, text, btn, fn) {
+    var d = document.createElement("div"); d.className = "todo"; d.innerHTML = "<p></p><button class='main pay' type='button'></button>";
+    d.firstChild.textContent = text; d.lastChild.textContent = btn; d.lastChild.onclick = fn; box.appendChild(d);
+  }
+  // --- паспорт заказчика: реквизиты уходят прямо на reg.ru (Россия), наш сервер даёт только ключ формы (слово Сергея 03.12.2026) ---
+  var PASS = { order: "" };
+  function openPass(oid) { PASS.order = oid; $("pass-order").textContent = "Заказ " + oid; err("pass-error", ""); show("s-pass"); }
+  $("p-consent").onclick = function (e) { e.preventDefault(); openLink(SITE + "soglasie.html"); };
+  function digits(id) { return $(id).value.replace(/\D/g, ""); }
+  $("pass-send").onclick = function () {
+    err("pass-error", "");
+    var v = { fio: $("p-fio").value.trim(), birth_date: $("p-birth").value, birth_place: $("p-bplace").value.trim(), ser: digits("p-ser"),
+              num: digits("p-num"), issued_date: $("p-idate").value, issued_by: $("p-iby").value.trim(), code: $("p-code").value.trim(),
+              reg_addr: $("p-reg").value.trim(), consent: $("p-ok").checked };
+    var bad = v.fio.split(/\s+/).length < 2 ? "Впишите фамилию, имя и отчество полностью." : !v.birth_date ? "Укажите дату рождения."
+      : v.birth_place.length < 2 ? "Укажите место рождения — как в паспорте." : v.ser.length !== 4 || v.num.length !== 6 ? "Серия — 4 цифры, номер — 6 цифр."
+      : !v.issued_date ? "Укажите дату выдачи паспорта." : v.issued_by.length < 5 ? "Укажите, кем выдан паспорт."
+      : !/^\d{3}-?\d{3}$/.test(v.code) ? "Код подразделения — 6 цифр, например 780-012." : v.reg_addr.length < 10 ? "Укажите адрес регистрации полностью."
+      : !v.consent ? "Отметьте согласие на обработку персональных данных." : "";
+    if (bad) { err("pass-error", bad); return; }
+    var b = $("pass-send"); b.disabled = true; b.textContent = "⏳ Отправляем…";
+    post("passtoken", { order_id: PASS.order }).then(function (t) {
+      if (!t.ok) throw new Error(t.error || "Не получилось. Откройте приложение заново.");
+      v.token = t.token;
+      return fetch(t.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) }).then(function (r) { return r.json(); });
+    }).then(function (r) {
+      b.disabled = false; b.textContent = "Отправить";
+      if (!r.ok) { err("pass-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
+      ["p-fio", "p-birth", "p-bplace", "p-ser", "p-num", "p-idate", "p-iby", "p-code", "p-reg"].forEach(function (id) { $(id).value = ""; });
+      $("p-ok").checked = false;
+      $("done-icon").textContent = "✅"; $("done-title").textContent = "Паспортные данные получены";
+      $("done-text").textContent = "Спасибо! Подставим их в договоры по заказу " + PASS.order + ". В чат с ботом их писать не нужно.";
+      $("done-summary").textContent = ""; $("pay-again").classList.add("hidden"); show("s-done");
+      MY.forEach(function (o) { if (o.id === PASS.order) o.passport = "done"; }); renderMy(MY);
+    }).catch(function (e) { b.disabled = false; b.textContent = "Отправить"; err("pass-error", (e && e.message) || "Нет связи с сервером. Попробуйте ещё раз."); });
+  };
+  // --- выбор доставки, когда документы готовы: Ozon по умолчанию, Яндекс — срочно; входит в стоимость (слово Сергея 03.12.2026) ---
+  var DLV = { order: "" };
+  function dlvMethod() { var r = document.querySelector('input[name="dlv"]:checked'); return r ? r.value : ""; }
+  function dlvPaint() {
+    var m = dlvMethod();
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.parentNode.classList.toggle("on", r.checked); });
+    $("dlv-lbl").textContent = m === "yandex" ? "Адрес в Петербурге и удобное время" : "Адрес пункта Ozon или домашний адрес";
+    $("dlv-addr").placeholder = m === "yandex" ? "Улица, дом, квартира, подъезд, этаж; когда удобно" : "Город, улица, дом, квартира или адрес пункта Ozon";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.onchange = dlvPaint; });
+  function openDlv(o) {
+    DLV.order = o.id; $("dlv-order").textContent = "Заказ " + o.id; err("dlv-error", "");
+    var m = o.delivery_method || "ozon";
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.checked = r.value === m; });
+    dlvPaint(); show("s-dlv");
+  }
+  $("dlv-send").onclick = function () {
+    err("dlv-error", "");
+    var m = dlvMethod(), a = $("dlv-addr").value.trim();
+    if (!m) { err("dlv-error", "Выберите способ доставки."); return; }
+    if (a.length < 5) { err("dlv-error", "Напишите адрес доставки."); return; }
+    var b = $("dlv-send"); b.disabled = true; b.textContent = "⏳ Сохраняем…";
+    post("delivery", { order_id: DLV.order, method: m, address: a }).then(function (r) {
+      b.disabled = false; b.textContent = "Сохранить";
+      if (!r.ok) { err("dlv-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
+      $("dlv-addr").value = "";
+      $("done-icon").textContent = "📦"; $("done-title").textContent = "Доставку записали";
+      $("done-text").textContent = r.delivery + ". Когда передадим документы в доставку, напишем в чат с ботом.";
+      $("done-summary").textContent = ""; $("pay-again").classList.add("hidden"); show("s-done");
+      MY.forEach(function (o) { if (o.id === DLV.order) { o.delivery_ask = false; o.delivery = r.delivery; } }); renderMy(MY);
+    }).catch(function () { b.disabled = false; b.textContent = "Сохранить"; err("dlv-error", "Нет связи с сервером. Попробуйте ещё раз."); });
+  };
   function rub(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; }
   function picked() { return S.services.filter(function (s) { return S.picked.indexOf(s.code) >= 0; }); }
   function total() { return picked().reduce(function (a, s) { return a + s.price; }, 0); }
@@ -258,7 +338,7 @@
     var p = document.createElement("p"); p.className = "muted small";
     p.textContent = "🏠 " + $("addr").value.trim() + (needsProject() ? "\n📐 Проект " + $("project_code").value.trim() + " · " + $("project_org").value.trim() + "\n📅 Согласован " + ruDate($("project_date").value) + "\n🛠 Работы: " + ruDate($("works_start").value) + " — " + ruDate($("works_end").value) : "")
       + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "")
-      + (needsProject() ? "\n⏱ Пакет готовим 3 дня" : "") + "\n📦 Доставка — Ozon или Яндекс Доставкой: адрес спросим, когда документы будут готовы";
+      + (needsProject() ? "\n⏱ Пакет готовим 3 дня\n🪪 После оплаты попросим паспортные данные заказчика для договоров" : "") + "\n📦 Доставка входит в стоимость: Ozon или, если срочно, Яндекс. Адрес спросим, когда документы будут готовы";
     box.appendChild(p);
     payLabel();
   }
@@ -315,7 +395,7 @@
           clearInterval(timer);
           $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена";
           $("done-text").textContent = "Заказ в работе. " + (needsProject() ? "Пакет готовим 3 дня — сколько осталось, видно в «Ваших заказах». " : "")
-            + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Как только документы будут готовы, пришлём их в чат и спросим адрес доставки.";
+            + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + (needsProject() ? "Для договоров впишите паспортные данные заказчика — кнопка в чате с ботом или в «Ваших заказах». " : "") + "Как только документы будут готовы, пришлём их в чат и спросим, как доставить.";
           $("pay-again").classList.add("hidden");
         } else if (r.ok && r.status === "cancelled") {
           clearInterval(timer);
@@ -440,7 +520,11 @@
   fetch(API + "config").then(function (r) { return r.json(); }).then(function (c) {
     S.services = c.services; S.slots = c.slots || []; S.days = c.days || []; S.busy = c.busy || {}; if (c.offer_url) S.offer = c.offer_url; S.bot = c.bot || "";
     renderSvc(); show("s-svc"); renderPhone();
-    if (AUTH) { post("my", {}).then(function (r) { if (r.ok) renderMy(r.orders); }).catch(function () {});
+    if (AUTH) { post("my", {}).then(function (r) {
+                  if (!r.ok) return; renderMy(r.orders);
+                  var want = Q.get("pasport");  // кнопка «Вписать паспортные данные» под «Оплата получена» — сразу на форму
+                  if (want && r.orders.some(function (o) { return o.id === want && o.passport === "need"; })) openPass(want);
+                }).catch(function () {});
                 post("whoami", {}).then(function (r) { if (r.phone) { S.phone = r.phone; renderPhone(); } if (r.tester) $("promo-box").classList.remove("hidden"); }).catch(function () {}); }
   }).catch(function () { $("svc-list").textContent = "Нет связи с сервером. Закройте и откройте приложение ещё раз."; });
 })();
