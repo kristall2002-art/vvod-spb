@@ -191,3 +191,9 @@ button.wide{width:100%;margin:6px 0 2px;padding:13px}
 .phbox{margin:0 0 10px;padding:4px 12px 12px;border-radius:12px;background:var(--bg2)}
 .phbox .drop{background:var(--card)}
 .also{margin:14px 0 4px;padding:10px 12px;border-radius:12px;background:var(--bg2);font-size:.9rem;line-height:1.6;color:var(--text)}.also a{color:var(--blue)}
+/* блоки формы (Сергей 04.12.2026: «разлиновать по блокам») */
+.blk{margin:12px 0;padding:12px 12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.blk-h{font-weight:700;font-size:1.05rem;color:var(--ink);margin:0 0 6px}.blk-h i{font-style:normal;font-weight:400;font-size:.85rem;color:var(--mute)}
+.blk .photo-opt{background:var(--bg2);border-color:transparent}
+.blk .agree{margin-top:6px}
+.blk.pbox{padding-top:12px}

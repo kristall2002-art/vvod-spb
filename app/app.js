@@ -228,8 +228,8 @@
     }
     var v = { fio: $("p-fio").value.trim(), birth_date: $("p-birth").value, birth_place: $("p-bplace").value.trim(), ser: $("p-ser").value.trim(),
               num: $("p-num").value.trim(), issued_date: $("p-idate").value, issued_by: $("p-iby").value.trim(), code: $("p-code").value.trim(),
-              reg_addr: $("p-reg").value.trim(), consent: $("p-ok").checked };
-    var bad = !v.fio ? "Впишите фамилию заказчика." : !v.consent ? "Отметьте согласие на обработку персональных данных." : "";
+              reg_addr: $("p-reg").value.trim(), consent: !!S.consent };
+    var bad = !v.consent ? "Отметьте согласие на обработку персональных данных — вверху экрана." : !v.fio ? "Впишите фамилию заказчика." : "";
     if (bad) { err("pass-error", bad); return; }
     var b = $("pass-send"); b.disabled = true; b.textContent = "⏳ Отправляем…";
     retry(function () { return post("passtoken", { order_id: PASS.order, early: !PASS.after }); }, 2).then(function (t) {
@@ -242,7 +242,6 @@
       b.disabled = false; b.textContent = "Отправить";
       if (!r.ok) { err("pass-error", r.error || "Не получилось. Нажмите «Отправить» ещё раз."); return; }
       ["p-fio", "p-birth", "p-bplace", "p-ser", "p-num", "p-idate", "p-iby", "p-code", "p-reg"].forEach(function (id) { $(id).value = ""; });
-      $("p-ok").checked = false;
       if (!PASS.after) {
         S.passDone = true; S.passFrom = "";
         if (S.order) { S.customers = [S.order].concat((S.customers || []).filter(function (x) { return x !== S.order; })); S.labels = S.labels || {}; S.labels[S.order] = shortFio(v.fio); S.cust = S.order; }
@@ -256,7 +255,7 @@
   };
   // --- фото вместо ввода (задание KATE 04.12.2026, слово Сергея): паспорт, выписка ЕГРН, титульный лист. Файл уходит прямо на reg.ru
   // (photo.php) и хранится на ПК «Рязань», как паспортные данные; наш сервер его не видит. Читают люди по ссылке из бота.
-  var PH_MARK = { egrn: "по выписке ЕГРН", title: "по фото титульного листа" };  // что встаёт в поле вместо вписанного
+  var PH_MARK = { egrn: "по выписке ЕГРН", title: "по титульному листу" };  // что встаёт в поле вместо вписанного
   var PH = { pass: 0, egrn: 0, title: 0 }, PHTOK = null;
   function phToken(oid, early) {
     if (PHTOK && PHTOK.order === oid && PHTOK.until > Date.now()) return Promise.resolve(PHTOK);
@@ -283,13 +282,18 @@
   function phPaint(kind) {
     var on = $("ph-" + kind + "-on").checked;
     $("ph-" + kind + "-box").classList.toggle("hidden", !on);
-    if (kind === "pass") { $("pass-fields").classList.toggle("hidden", on); $("p-ok-row").classList.toggle("hidden", on); }
-    if (kind === "egrn") { $("addr").classList.toggle("hidden", on); if (!on && $("addr").value === PH_MARK.egrn) $("addr").value = ""; }
-    if (kind === "title") { $("proj-fields").classList.toggle("hidden", on); if (!on && $("project_code").value === PH_MARK.title) $("project_code").value = ""; }
+    if (kind === "pass") $("pass-fields").classList.toggle("hidden", on);
+    if (kind === "egrn") { $("addr-wrap").classList.toggle("hidden", on); if (!on && $("addr").value === PH_MARK.egrn) $("addr").value = ""; }
+    if (kind === "title") {  // титул закрывает адрес, шифр и организацию (Сергей 04.12.2026); дата согласования остаётся
+      $("proj-fields").classList.toggle("hidden", on);
+      $("proj-count").textContent = on ? "· осталась 1 дата" : "· 4 поля — или фото титульного листа";
+      if (!on) { if ($("project_code").value === PH_MARK.title) $("project_code").value = ""; if ($("addr").value === PH_MARK.title) $("addr").value = ""; }
+    }
   }
   function phSync() {  // вернулся к черновику, где уже стоит «по выписке ЕГРН» — галочка и отметка, что прислано
     ["egrn", "title"].forEach(function (k) {
       var f = k === "egrn" ? $("addr") : $("project_code");
+      if (k === "egrn" && needsProject()) return;
       if (f.value === PH_MARK[k] && !$("ph-" + k + "-on").checked) {
         $("ph-" + k + "-on").checked = true; phPaint(k);
         if (!PH[k]) { var st = $("ph-" + k + "-st"); st.className = "status ok"; st.textContent = "✅ Уже прислано раньше. Можно добавить ещё."; }
@@ -301,7 +305,11 @@
     $("ph-" + kind + "-file").onchange = function () {
       var inp = this, fs = Array.prototype.slice.call(inp.files || []), st = $("ph-" + kind + "-st");
       if (!fs.length) return;
-      if (!$("ph-" + kind + "-ok").checked) { inp.value = ""; st.className = "status err"; st.textContent = "Сначала отметьте согласие на обработку персональных данных — строчкой выше."; return; }
+      if (!S.consent) {
+        inp.value = ""; st.className = "status err"; st.textContent = "Сначала отметьте согласие на обработку персональных данных — вверху экрана.";
+        if (kind !== "pass") $("consent2-blk").classList.remove("hidden");
+        return;
+      }
       st.className = "status"; st.textContent = "⏳ Загружаем " + fs.length + " " + (fs.length === 1 ? "файл" : "файла") + "…";
       var oid = kind === "pass" ? PASS.order : S.order, n0 = PH[kind];
       phToken(oid, !(kind === "pass" && PASS.after)).then(function (t) {
@@ -317,7 +325,11 @@
         inp.value = ""; st.className = "status ok";
         st.textContent = "✅ Загружено: " + PH[kind] + ". Сами прочитаем, вписывать не нужно." + (kind === "pass" ? " Нажмите «Отправить»." : "");
         $("ph-" + kind + "-dt").textContent = "➕ Добавить ещё";
-        if (PH_MARK[kind]) { var f = kind === "egrn" ? $("addr") : $("project_code"); f.value = PH_MARK[kind]; if (typeof saveDraft === "function") saveDraft(); }
+        if (PH_MARK[kind]) {
+          if (kind === "egrn") $("addr").value = PH_MARK.egrn;
+          else { $("project_code").value = PH_MARK.title; if (!$("addr").value.trim()) $("addr").value = PH_MARK.title; }
+          saveDraft();
+        }
         if (kind === "pass") S.passPhoto = true;
       }).catch(function (e) {
         inp.value = ""; st.className = "status err";
@@ -326,6 +338,13 @@
     };
   });
   Array.prototype.forEach.call(document.querySelectorAll(".ph-consent"), function (a) { a.onclick = function (e) { e.preventDefault(); openLink(SITE + "soglasie.html"); }; });
+  // одно согласие на всё — паспорт и фото документов, первым блоком (Сергей 04.12.2026); галочки на разных экранах — одна и та же
+  Array.prototype.forEach.call(document.querySelectorAll(".consent-cb"), function (cb) {
+    cb.onchange = function () { S.consent = cb.checked; Array.prototype.forEach.call(document.querySelectorAll(".consent-cb"), function (o) { o.checked = S.consent; }); err("pass-error", ""); };
+  });
+  // сроки работ: сами или «Квартира готова к вводу — текущие даты»; даты тогда ставим сами, как — скажет Сергей (04.12.2026)
+  function worksPaint() { var on = $("works_now").value === "1"; $("works-now").checked = on; $("works-fields").classList.toggle("hidden", on); }
+  $("works-now").onchange = function () { $("works_now").value = this.checked ? "1" : ""; worksPaint(); saveDraft(); };
 
   // --- выбор доставки, когда документы готовы: Ozon по умолчанию, Яндекс — срочно; входит в стоимость (слово Сергея 03.12.2026) ---
   var DLV = { order: "" };
@@ -472,7 +491,13 @@
     $("proj-box").classList.toggle("hidden", !needsProject());
     $("obj-h").textContent = needsProject() ? "Адрес и проект" : "Адрес";
     $("phone-box").classList.toggle("hidden", !needsVisit());  // связь — в Telegram или MAX; телефон нужен только инженеру на выезд
-    phSync();
+    var proj = needsProject();  // пакет: адрес — в блоке «Проект» (берём с титула); без пакета — свой блок с выпиской ЕГРН
+    (proj ? $("proj-addr-slot") : $("addr-blk")).appendChild($("addr-wrap"));
+    $("addr-blk").classList.toggle("hidden", proj);
+    $("works-box").classList.toggle("hidden", !proj);
+    $("consent2-blk").classList.toggle("hidden", !!S.consent);
+    if (proj && $("ph-egrn-on").checked) { $("ph-egrn-on").checked = false; phPaint("egrn"); }
+    phSync(); worksPaint();
     show("s-obj");
   }
 
@@ -556,7 +581,8 @@
       if (pr) L.push("📐 Проект " + pr);
       if (v("project_date")) L.push("📅 Согласован " + ruDate(v("project_date")));
       var ws = v("works_start"), we = v("works_end");
-      if (ws || we) L.push("🛠 Работы: " + (ws ? ruDate(ws) : "…") + " — " + (we ? ruDate(we) : "…"));
+      if (v("works_now") === "1") L.push("🛠 Сроки работ: текущие даты — квартира готова к вводу");
+      else if (ws || we) L.push("🛠 Работы: " + (ws ? ruDate(ws) : "…") + " — " + (we ? ruDate(we) : "…"));
     }
     if (needsVisit()) L.push("📅 Выезд: " + ruDate(S.date) + ", " + S.slot);
     if (needsVisit() && S.phone) L.push("📞 " + S.phone);
@@ -582,7 +608,7 @@
     var b = later ? $("pay-later") : $("pay"); b.disabled = true; b.textContent = later ? "⏳ Сохраняем…" : promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
-                    project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value,
+                    project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value, works_now: $("works_now").value === "1",
                     visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo,
                     pass_from: S.passFrom || "", later: later })
     .then(function (r) {
@@ -768,7 +794,7 @@
   };
 
   // --- узнаём вернувшегося клиента: вписанное хранится на сервере как черновик (задание KATE 04.12.2026) ---
-  var DRAFT = { addr: "addr", project_code: "project_code", project_org: "project_org", project_date: "project_date",
+  var DRAFT = { addr: "addr", project_code: "project_code", project_org: "project_org", project_date: "project_date", works_now: "works_now",
                 works_start: "works_start", works_end: "works_end", email: "email" }, draftTimer = null;
   function saveDraft() {
     if (!AUTH) return;

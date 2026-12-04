@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=17">
+<link rel="stylesheet" href="app.css?v=18">
 </head>
 <body>
 <main id="app">
@@ -54,10 +54,15 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 
 <section id="s-obj" class="screen hidden">
   <div class="steps"></div>
-  <h2 id="obj-h">Проект и квартира</h2>
-  <div id="phone-box" class="pbox">
+  <h2 id="obj-h">Адрес и проект</h2>
+  <div id="consent2-blk" class="blk hidden">
+    <div class="blk-h">✅ Согласие <i>· нужно, если прикрепляете фото</i></div>
+    <label class="agree"><input type="checkbox" id="consent2" class="consent-cb"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a>: паспортные данные и фото документов — паспорта, выписки ЕГРН, титульного листа проекта</span></label>
+  </div>
+  <div id="phone-box" class="blk pbox">
+    <div class="blk-h">📞 Телефон для инженера <i>· 1 поле</i></div>
     <div id="phone-ask">
-      <p class="muted">Телефон нужен для связи и чтобы передать вам документы.</p>
+      <p class="muted">Инженер позвонит накануне выезда.</p>
       <button class="main pay" id="phone-share" type="button">📞 Поделиться телефоном</button>
       <p class="muted small or">или впишите номер — любой записью, можно городской:</p>
       <div class="prow"><input type="tel" id="phone" class="field" placeholder="8 921 123-45-67" autocomplete="tel" inputmode="tel"><button class="ghost" id="phone-save" type="button">Сохранить</button></div>
@@ -65,40 +70,54 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     </div>
     <div id="phone-have" class="hidden">📞 <b id="phone-val"></b> <button class="link" id="phone-change" type="button">изменить</button></div>
   </div>
-  <label class="lbl">Точный адрес квартиры <span class="muted small">— как написано в проекте, по желанию</span></label>
-  <label class="agree photo-opt"><input type="checkbox" id="ph-egrn-on"> <span>📄 Есть выписка ЕГРН на квартиру — адрес возьмём из неё</span></label>
-  <div id="ph-egrn-box" class="phbox hidden">
-    <label class="agree quiet"><input type="checkbox" id="ph-egrn-ok"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a></span></label>
-    <label class="drop"><input type="file" id="ph-egrn-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-egrn-dt">📄 Прикрепить выписку ЕГРН — фото или PDF</span></label>
-    <div id="ph-egrn-st" class="status hidden"></div>
+  <div id="addr-blk" class="blk">
+    <div class="blk-h">🏠 Адрес квартиры <i>· 1 поле — или выписка ЕГРН</i></div>
+    <label class="agree photo-opt"><input type="checkbox" id="ph-egrn-on"> <span>📄 Есть выписка ЕГРН на квартиру — адрес возьмём из неё</span></label>
+    <div id="ph-egrn-box" class="phbox hidden">
+      <label class="drop"><input type="file" id="ph-egrn-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-egrn-dt">📄 Прикрепить выписку ЕГРН — фото или PDF</span></label>
+      <div id="ph-egrn-st" class="status hidden"></div>
+    </div>
+    <div id="addr-wrap">
+      <label class="lbl">Точный адрес квартиры <span class="muted small">— как в проекте, по желанию</span></label>
+      <input type="text" id="addr" class="field" placeholder="Санкт-Петербург, Невский пр., д. 10, кв. 5" autocomplete="street-address">
+    </div>
   </div>
-  <input type="text" id="addr" class="field" placeholder="Санкт-Петербург, Невский пр., д. 10, кв. 5" autocomplete="street-address">
-  <div id="proj-box">
-  <label class="agree photo-opt"><input type="checkbox" id="ph-title-on"> <span>📄 Есть фото титульного листа проекта — шифр, организацию и даты возьмём с него</span></label>
-  <div id="ph-title-box" class="phbox hidden">
-    <label class="agree quiet"><input type="checkbox" id="ph-title-ok"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a></span></label>
-    <label class="drop"><input type="file" id="ph-title-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-title-dt">📄 Прикрепить титульный лист — фото или PDF</span></label>
-    <div id="ph-title-st" class="status hidden"></div>
-  </div>
-  <div id="proj-fields">
-    <label class="lbl">Шифр проекта, согласованного в МВК</label>
-    <input type="text" id="project_code" class="field" placeholder="Например: 123-2026-АР">
-    <label class="lbl">Проектная организация <span class="muted small">— кто сделал проект</span></label>
-    <input type="text" id="project_org" class="field" placeholder="Название фирмы">
-    <label class="lbl">Дата согласования проекта</label>
+  <div id="proj-box" class="blk">
+    <div class="blk-h">📐 Проект <i id="proj-count">· 4 поля — или фото титульного листа</i></div>
+    <label class="agree photo-opt"><input type="checkbox" id="ph-title-on"> <span>📄 Есть фото титульного листа — адрес, шифр и проектную организацию возьмём с него</span></label>
+    <div id="ph-title-box" class="phbox hidden">
+      <label class="drop"><input type="file" id="ph-title-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-title-dt">📄 Прикрепить титульный лист — фото или PDF</span></label>
+      <div id="ph-title-st" class="status hidden"></div>
+    </div>
+    <div id="proj-fields">
+      <div id="proj-addr-slot"></div>
+      <label class="lbl">Шифр проекта, согласованного в МВК</label>
+      <input type="text" id="project_code" class="field" placeholder="Например: 123-2026-АР">
+      <label class="lbl">Проектная организация <span class="muted small">— кто сделал проект</span></label>
+      <input type="text" id="project_org" class="field" placeholder="Название фирмы">
+    </div>
+    <label class="lbl">Дата согласования проекта <span class="muted small">— по желанию</span></label>
     <button type="button" class="period empty" id="pdate"><span id="pdate-text">Выберите на календаре</span>📅</button>
     <input type="hidden" id="project_date">
-    <label class="lbl">Период работ <span class="muted small">— начало и конец</span></label>
-    <button type="button" class="period empty" id="period"><span id="period-text">Выберите на календаре</span>📅</button>
-    <input type="hidden" id="works_start"><input type="hidden" id="works_end">
   </div>
+  <div id="works-box" class="blk">
+    <div class="blk-h">🛠 Сроки работ <i>· 2 даты — или галочка</i></div>
+    <label class="agree photo-opt"><input type="checkbox" id="works-now"> <span>🏁 Квартира готова к вводу — поставьте текущие даты</span></label>
+    <input type="hidden" id="works_now">
+    <div id="works-fields">
+      <label class="lbl">Период работ <span class="muted small">— начало и конец</span></label>
+      <button type="button" class="period empty" id="period"><span id="period-text">Выберите на календаре</span>📅</button>
+      <input type="hidden" id="works_start"><input type="hidden" id="works_end">
+    </div>
   </div>
-  <label class="lbl">Фото или файлы <span class="muted small">— по желанию</span></label>
-  <label class="drop" id="drop">
-    <input type="file" id="file" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic" multiple>
-    <span id="drop-text">📎 Прикрепить фото или файлы</span>
-  </label>
-  <div id="file-status" class="status hidden"></div>
+  <div class="blk">
+    <div class="blk-h">📎 Другие фото или файлы <i>· по желанию</i></div>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.heic" multiple>
+      <span id="drop-text">📎 Прикрепить фото или файлы</span>
+    </label>
+    <div id="file-status" class="status hidden"></div>
+  </div>
   <div id="obj-error" class="status err hidden"></div>
   <div class="spacer"></div>
   <div class="bottom">
@@ -161,12 +180,17 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="steps"></div>
   <h2>Данные заказчика</h2>
   <p class="muted" id="pass-order"></p>
-  <p class="muted small" id="pass-intro">Впишите данные для договора с подрядчиком и технадзором.</p>
+  <div class="blk" id="consent-blk">
+    <div class="blk-h">✅ Согласие <i>· одна галочка на всё</i></div>
+    <label class="agree"><input type="checkbox" id="p-ok" class="consent-cb"> <span>Согласен на <a href="#" id="p-consent">обработку персональных данных</a>: паспортные данные и фото документов — паспорта, выписки ЕГРН, титульного листа проекта</span></label>
+  </div>
+  <div class="blk">
+  <div class="blk-h">🪪 Паспортные данные заказчика <i id="pass-count">· 9 полей — или фото паспорта</i></div>
+  <p class="muted small" id="pass-intro">Для договоров с подрядчиком и технадзором.</p>
   <div id="cust-box" class="list hidden"></div>
   <div id="pass-form">
   <label class="agree photo-opt"><input type="checkbox" id="ph-pass-on"> <span>📷 Есть фото паспорта — пришлю фото вместо ввода</span></label>
   <div id="ph-pass-box" class="phbox hidden">
-    <label class="agree quiet"><input type="checkbox" id="ph-pass-ok"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a></span></label>
     <label class="drop"><input type="file" id="ph-pass-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-pass-dt">📷 Прикрепить фото: разворот с фотографией и страница с пропиской</span></label>
     <div id="ph-pass-st" class="status hidden"></div>
   </div>
@@ -184,7 +208,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <label class="lbl">Адрес регистрации</label>
   <input type="text" id="p-reg" class="field" placeholder="г. Санкт-Петербург, ул. Садовая, д. 1, кв. 2">
   </div>
-  <label class="agree quiet" id="p-ok-row"><input type="checkbox" id="p-ok"> <span>Согласен на <a href="#" id="p-consent">обработку персональных данных</a></span></label>
+  </div>
   </div>
   <div id="pass-error" class="status err hidden"></div>
   <button class="link" id="pass-skip" type="button">Впишу позже — после оплаты</button>
@@ -230,7 +254,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
