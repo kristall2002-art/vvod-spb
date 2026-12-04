@@ -106,10 +106,13 @@
   function openPass(oid) { PASS.order = oid; PASS.after = true; $("pass-order").textContent = "Заказ " + oid; $("pass-have").classList.add("hidden"); $("pass-skip").classList.add("hidden"); err("pass-error", ""); show("s-pass"); }
   function passStep() {  // шаг 1: на черновик заказа; если паспорт по нему уже получен — сказать и не просить заново
     PASS.after = false; PASS.order = S.order; $("pass-order").textContent = ""; $("pass-skip").classList.remove("hidden");
-    $("pass-have").classList.toggle("hidden", !S.passDone); err("pass-error", ""); show("s-pass");
+    var have = S.passDone || !!S.passPrev;
+    $("pass-have-t").textContent = S.passDone ? "✅ Паспортные данные по этому заказу уже получены — вписывать заново не нужно."
+      : "✅ Паспортные данные вы уже вписывали (заказ " + S.passPrev + "). Если заказчик тот же — вписывать заново не нужно.";
+    $("pass-have").classList.toggle("hidden", !have); err("pass-error", ""); show("s-pass");
   }
   $("pass-skip").onclick = function () { goObj(); };
-  $("pass-next").onclick = function () { goObj(); };
+  $("pass-next").onclick = function () { if (!S.passDone && S.passPrev) S.passFrom = S.passPrev; goObj(); };
   $("p-consent").onclick = function (e) { e.preventDefault(); openLink(SITE + "soglasie.html"); };
   // «что впишут, то впишут» (слово Сергея 04.12.2026): обязательны только ФИО в любом виде и согласие, остальное — как ввели
   var NET_ERR = "Нет связи с сервером. Проверьте интернет и нажмите «Отправить» ещё раз — вписанное не пропадёт.";
@@ -134,7 +137,7 @@
       if (!r.ok) { err("pass-error", r.error || "Не получилось. Нажмите «Отправить» ещё раз."); return; }
       ["p-fio", "p-birth", "p-bplace", "p-ser", "p-num", "p-idate", "p-iby", "p-code", "p-reg"].forEach(function (id) { $(id).value = ""; });
       $("p-ok").checked = false;
-      if (!PASS.after) { S.passDone = true; goObj(); return; }  // шаг 1 пройден — сразу шаг 2
+      if (!PASS.after) { S.passDone = true; S.passFrom = ""; S.passPrev = ""; goObj(); return; }  // шаг 1 пройден — сразу шаг 2
       $("done-icon").textContent = "✅"; $("done-title").textContent = "Паспортные данные получены";
       $("done-text").textContent = "Спасибо! Подставим их в договоры по заказу " + PASS.order + ". В чат с ботом их писать не нужно.";
       $("done-summary").textContent = ""; doneButtons(false); show("s-done");
@@ -379,7 +382,8 @@
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
                     project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value,
-                    visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo })
+                    visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo,
+                    pass_from: S.passDone ? "" : (S.passFrom || "") })
     .then(function (r) {
       b.disabled = false; summary();
       if (!r.ok) {
@@ -393,7 +397,7 @@
         $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена — проба";
         $("done-text").textContent = "Промокод: деньги не списывались, заказ пробный, исполнителям ничего не ушло. "
           + "В чат с ботом пришло то же сообщение, что получит клиент после настоящей оплаты.";
-        doneButtons(false); S.order = ""; S.passDone = false;
+        doneButtons(false); orderClosed();
       } else if (r.test) {
         $("done-icon").textContent = "🧪"; $("done-title").textContent = "Просмотр: оплата выключена";
         $("done-text").textContent = "В настоящем приложении здесь откроется оплата ЮKassa, а в чат с ботом придёт заказ с кнопкой «Оплатить».";
@@ -418,6 +422,9 @@
   function doneButtons(pay) { $("pay-again").classList.toggle("hidden", !pay || !S.payUrl); $("pay-card").classList.toggle("hidden", !pay || !S.cardUrl); }
   Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) { b.onclick = function () { show(b.getAttribute("data-back")); }; });
 
+  function orderClosed() {  // заказ оплачен: следующий — новый, паспорт можно взять из этого
+    S.passPrev = S.passDone ? S.order : (S.passFrom || S.passPrev || ""); S.passFrom = ""; S.order = ""; S.passDone = false;
+  }
   var timer = null;
   function watch() {
     clearInterval(timer);
@@ -428,7 +435,7 @@
           $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена";
           $("done-text").textContent = "Заказ в работе. " + (needsProject() ? "Пакет готовим 3 дня — сколько осталось, видно в «Ваших заказах». " : "")
             + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Как только документы будут готовы, пришлём их в чат с ботом и спросим, как доставить.";
-          doneButtons(false); S.order = ""; S.passDone = false;
+          doneButtons(false); orderClosed();
         } else if (r.ok && r.status === "cancelled") {
           clearInterval(timer);
           $("done-icon").textContent = "⌛"; $("done-title").textContent = "Ссылка на оплату истекла";
@@ -601,7 +608,8 @@
                 post("whoami", {}).then(function (r) {
                   if (r.phone) { S.phone = r.phone; renderPhone(); } if (r.tester) $("promo-box").classList.remove("hidden");
                   fillDraft(r.draft);
-                  if (r.cur && !S.order) { S.order = r.cur.id; S.passDone = !!r.cur.passport; }  // начатый заказ: паспорт по нему не просим заново
+                  if (r.cur && !S.order) { S.order = r.cur.id; S.passDone = !!r.cur.passport; }
+                  if (r.pass_prev && !S.passDone) S.passPrev = r.pass_prev;  // начатый заказ: паспорт по нему не просим заново
                 }).catch(function () {}); }
     var sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || Q.get("tgWebAppStartParam") || Q.get("startapp") || "";
     if (/^o-V-\d{6}-\d{2,3}$/.test(sp)) {  // вернулся со страницы оплаты (back.html): сразу к заказу

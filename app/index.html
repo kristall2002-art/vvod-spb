@@ -140,9 +140,9 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="steps"></div>
   <h2>Данные заказчика</h2>
   <p class="muted" id="pass-order"></p>
-  <div id="pass-have" class="pbox hidden">✅ Паспортные данные по этому заказу уже получены — вписывать заново не нужно.
+  <div id="pass-have" class="pbox hidden"><p id="pass-have-t"></p>
     <button class="main" id="pass-next" type="button">Дальше — адрес и проект</button>
-    <p class="muted small">Поменять данные — впишите их ниже заново и нажмите «Отправить».</p></div>
+    <p class="muted small">Другой заказчик или данные поменялись — впишите их ниже и нажмите «Отправить».</p></div>
   <p class="muted small">Нужны для договоров с подрядчиком и технадзором. Впишите как в паспорте. Данные уходят прямо на компьютер в России, минуя мессенджер, и хранятся до 40 дней — пока готовим и передаём документы. Фото паспорта не нужно.</p>
   <label class="lbl">Фамилия, имя, отчество</label>
   <input type="text" id="p-fio" class="field" placeholder="Иванова Мария Петровна" autocomplete="name">
@@ -201,7 +201,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
