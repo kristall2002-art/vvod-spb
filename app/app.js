@@ -83,7 +83,7 @@
         d.appendChild(pr);
       }
       if (o.delivery) { var dl = document.createElement("small"); dl.className = "dl"; dl.textContent = "📦 Доставка: " + o.delivery; d.appendChild(dl); }
-      if (o.passport === "done" || (o.pass_given && o.can_pay)) { var pd = document.createElement("small"); pd.className = "dl"; pd.textContent = "🪪 Паспортные данные получены"; d.appendChild(pd); }
+      if (o.passport === "done" || (o.pass_given && o.can_pay)) { var pd = document.createElement("small"); pd.className = "dl"; pd.textContent = "📝 Паспортные данные получены"; d.appendChild(pd); }
       if (o.can_pay) {  // неоплаченный заказ висит здесь: дописать и оплатить, когда удобно (слово Сергея 04.12.2026)
         var row = document.createElement("div"); row.className = "myact";
         row.innerHTML = '<button type="button" class="ghost">✏️ Продолжить</button><button type="button" class="main pay">💳 Оплатить</button>';
@@ -121,7 +121,7 @@
   function renderTodo(list) {
     MY = list || []; var box = $("todo"); box.innerHTML = "";
     MY.forEach(function (o) {
-      if (o.passport === "need") todoCard(box, "🪪 Заказ " + o.id + ": для договоров нужны паспортные данные заказчика", "Вписать паспортные данные", function () { openPass(o.id); });
+      if (o.passport === "need") todoCard(box, "📝 Заказ " + o.id + ": для договоров нужны паспортные данные заказчика", "Вписать паспортные данные", function () { openPass(o.id); });
       if (o.delivery_ask) todoCard(box, "📦 Заказ " + o.id + ": документы готовы. Выберите, как доставить", "Выбрать доставку", function () { openDlv(o); });
     });
     box.classList.toggle("hidden", !box.firstChild);
@@ -430,9 +430,20 @@
     picked().forEach(function (s) { var d = document.createElement("div"); d.innerHTML = "<span></span><b></b>"; d.firstChild.textContent = s.short; d.lastChild.textContent = rub(s.price); box.appendChild(d); });
     var t = document.createElement("div"); t.className = "sum"; t.innerHTML = "<span>Итого, одной оплатой</span><b></b>"; t.lastChild.textContent = rub(total()); box.appendChild(t);
     var p = document.createElement("p"); p.className = "muted small";
-    p.textContent = "🏠 " + $("addr").value.trim() + (needsProject() ? "\n📐 Проект " + $("project_code").value.trim() + " · " + $("project_org").value.trim() + "\n📅 Согласован " + ruDate($("project_date").value) + "\n🛠 Работы: " + ruDate($("works_start").value) + " — " + ruDate($("works_end").value) : "")
-      + (needsVisit() ? "\n📅 Выезд: " + ruDate(S.date) + ", " + S.slot : "") + "\n📞 " + S.phone + (S.files ? "\n📎 Файлов: " + S.files : "")
-      + (needsProject() ? "\n⏱ Пакет готовим 3 дня\n🪪 После оплаты попросим паспортные данные заказчика для договоров" : "") + "\n📦 Доставка входит в стоимость: Ozon или, если срочно, Яндекс. Адрес спросим, когда документы будут готовы";
+    var v = function (id) { return $(id).value.trim(); }, L = ["🏠 " + v("addr")];
+    if (needsProject()) {
+      var pr = [v("project_code"), v("project_org")].filter(Boolean).join(" · ");
+      if (pr) L.push("📐 Проект " + pr);
+      if (v("project_date")) L.push("📅 Согласован " + ruDate(v("project_date")));
+      var ws = v("works_start"), we = v("works_end");
+      if (ws || we) L.push("🛠 Работы: " + (ws ? ruDate(ws) : "…") + " — " + (we ? ruDate(we) : "…"));
+    }
+    if (needsVisit()) L.push("📅 Выезд: " + ruDate(S.date) + ", " + S.slot);
+    if (needsVisit() && S.phone) L.push("📞 " + S.phone);
+    if (S.files) L.push("📎 Файлов: " + S.files);
+    if (needsProject()) { L.push("⏱ Пакет готовим 3 дня"); L.push("📝 После оплаты попросим паспортные данные заказчика для договоров"); }
+    L.push("📦 Доставка входит в стоимость: Ozon или, если срочно, Яндекс. Адрес спросим, когда документы будут готовы");
+    p.textContent = L.join("\n");
     box.appendChild(p);
     payLabel();
   }
