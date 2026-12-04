@@ -185,4 +185,4 @@ button.wide{width:100%;margin:6px 0 2px;padding:13px}
 .svc.cust b{font-weight:600}.svc.cust small{display:block;color:var(--mute)}
 
 /* что подготовить до оформления (Сергей 04.12.2026) */
-.prep{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--chip);border-left:4px solid var(--ink);color:var(--ink);font-size:.95rem;line-height:1.45;white-space:pre-line}.prep b{font-weight:700}
+.prep{margin:0 0 4px;padding:12px 14px;border-radius:12px;background:var(--chip);border-left:4px solid var(--ink);color:var(--ink);font-size:.95rem;line-height:1.45;white-space:pre-line}.prep b{font-weight:700}
