@@ -30,7 +30,7 @@ a.btn{display:block;padding:15px 18px;border-radius:14px;background:#2e7d4f;colo
     url = "tg://resolve?domain=vvod_spb_bot" + tail;
     go.onclick = function () { location.href = url; setTimeout(function () { location.href = go.href; }, 900); return false; };
   }
-  location.href = url;
+  setTimeout(function () { location.href = url; }, 300);  // сначала показать страницу с кнопкой, потом открыть приложение
 })();
 </script>
 </body></html>
