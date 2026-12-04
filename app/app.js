@@ -86,7 +86,7 @@
     var t = e.target.closest && e.target.closest("button, a, label, .day, .slot, [data-d]");
     if (!t) return;
     var n = evName(t), now = Date.now();
-    if (EVLAST[0] === n && now - EVLAST[1] < 400) return;  // щелчок по подписи галочки даёт второй щелчок по самой галочке
+    if (EVLAST[0] === n && now - EVLAST[1] < 80) return;  // щелчок по подписи галочки даёт второй щелчок по самой галочке
     EVLAST = [n, now]; ev("click", n);
   }, true);
   document.addEventListener("change", function (e) {
@@ -213,6 +213,19 @@
     if (!PASS.after && S.cust && S.cust !== "new" && custIds().length) {  // выбран сохранённый заказчик — ничего не вписываем
       S.passFrom = S.cust === S.order && S.passDone ? "" : S.cust; goObj(); return;
     }
+    if ($("ph-pass-on").checked) {  // прислал фото паспорта вместо ввода
+      if (!PH.pass) { err("pass-error", "Прикрепите фото паспорта — или снимите галочку и впишите данные."); return; }
+      if (!PASS.after) {
+        S.passDone = true; S.passFrom = "";
+        if (S.order) { S.customers = [S.order].concat((S.customers || []).filter(function (x) { return x !== S.order; })); S.cust = S.order; }
+        goObj(); return;
+      }
+      $("done-icon").textContent = "✅"; $("done-title").textContent = "Фото паспорта получены";
+      $("done-text").textContent = "Спасибо! Сами перепишем данные в договоры по заказу " + PASS.order + ".";
+      $("done-summary").textContent = ""; doneButtons(false); show("s-done");
+      MY.forEach(function (o) { if (o.id === PASS.order) o.passport = "done"; }); renderMy(MY);
+      return;
+    }
     var v = { fio: $("p-fio").value.trim(), birth_date: $("p-birth").value, birth_place: $("p-bplace").value.trim(), ser: $("p-ser").value.trim(),
               num: $("p-num").value.trim(), issued_date: $("p-idate").value, issued_by: $("p-iby").value.trim(), code: $("p-code").value.trim(),
               reg_addr: $("p-reg").value.trim(), consent: $("p-ok").checked };
@@ -241,6 +254,79 @@
       MY.forEach(function (o) { if (o.id === PASS.order) o.passport = "done"; }); renderMy(MY);
     }).catch(function (e) { b.disabled = false; b.textContent = "Отправить"; err("pass-error", e && e.name === "AppError" ? e.message : NET_ERR); });
   };
+  // --- фото вместо ввода (задание KATE 04.12.2026, слово Сергея): паспорт, выписка ЕГРН, титульный лист. Файл уходит прямо на reg.ru
+  // (photo.php) и хранится на ПК «Рязань», как паспортные данные; наш сервер его не видит. Читают люди по ссылке из бота.
+  var PH_MARK = { egrn: "по выписке ЕГРН", title: "по фото титульного листа" };  // что встаёт в поле вместо вписанного
+  var PH = { pass: 0, egrn: 0, title: 0 }, PHTOK = null;
+  function phToken(oid, early) {
+    if (PHTOK && PHTOK.order === oid && PHTOK.until > Date.now()) return Promise.resolve(PHTOK);
+    return retry(function () { return post("passtoken", { order_id: oid, early: early }); }, 2).then(function (t) {
+      if (!t.ok) { var e = new Error(t.error || "Не получилось. Закройте приложение и откройте снова."); e.name = "AppError"; throw e; }
+      PHTOK = { order: t.order_id || oid, token: t.token, url: t.url.replace(/save\.php$/, "photo.php"), until: Date.now() + 2 * 3600 * 1000 };
+      return PHTOK;
+    });
+  }
+  function shrink(f) {  // фото — до 2000 пикселей по длинной стороне, JPEG: быстрее грузится, текст читается; PDF и прочее — как есть
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 900000) return Promise.resolve(f);
+    return new Promise(function (ok) {
+      var img = new Image(), u = URL.createObjectURL(f);
+      img.onload = function () {
+        var k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        c.toBlob(function (b) { ok(b && b.size < f.size ? b : f); }, "image/jpeg", 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); ok(f); };
+      img.src = u;
+    });
+  }
+  function phPaint(kind) {
+    var on = $("ph-" + kind + "-on").checked;
+    $("ph-" + kind + "-box").classList.toggle("hidden", !on);
+    if (kind === "pass") { $("pass-fields").classList.toggle("hidden", on); $("p-ok-row").classList.toggle("hidden", on); }
+    if (kind === "egrn") { $("addr").classList.toggle("hidden", on); if (!on && $("addr").value === PH_MARK.egrn) $("addr").value = ""; }
+    if (kind === "title") { $("proj-fields").classList.toggle("hidden", on); if (!on && $("project_code").value === PH_MARK.title) $("project_code").value = ""; }
+  }
+  function phSync() {  // вернулся к черновику, где уже стоит «по выписке ЕГРН» — галочка и отметка, что прислано
+    ["egrn", "title"].forEach(function (k) {
+      var f = k === "egrn" ? $("addr") : $("project_code");
+      if (f.value === PH_MARK[k] && !$("ph-" + k + "-on").checked) {
+        $("ph-" + k + "-on").checked = true; phPaint(k);
+        if (!PH[k]) { var st = $("ph-" + k + "-st"); st.className = "status ok"; st.textContent = "✅ Уже прислано раньше. Можно добавить ещё."; }
+      }
+    });
+  }
+  ["pass", "egrn", "title"].forEach(function (kind) {
+    $("ph-" + kind + "-on").onchange = function () { phPaint(kind); err("pass-error", ""); err("obj-error", ""); };
+    $("ph-" + kind + "-file").onchange = function () {
+      var inp = this, fs = Array.prototype.slice.call(inp.files || []), st = $("ph-" + kind + "-st");
+      if (!fs.length) return;
+      if (!$("ph-" + kind + "-ok").checked) { inp.value = ""; st.className = "status err"; st.textContent = "Сначала отметьте согласие на обработку персональных данных — строчкой выше."; return; }
+      st.className = "status"; st.textContent = "⏳ Загружаем " + fs.length + " " + (fs.length === 1 ? "файл" : "файла") + "…";
+      var oid = kind === "pass" ? PASS.order : S.order, n0 = PH[kind];
+      phToken(oid, !(kind === "pass" && PASS.after)).then(function (t) {
+        if (kind === "pass") { if (!PASS.after) S.order = PASS.order = t.order; } else S.order = t.order;
+        return fs.reduce(function (p, f) {
+          return p.then(function () { return shrink(f); }).then(function (b) {
+            var fd = new FormData(); fd.append("token", t.token); fd.append("kind", kind); fd.append("consent", "1");
+            fd.append("f", b, (f.name || "photo").replace(/\.(heic|png|webp)$/i, b.type === "image/jpeg" ? ".jpg" : "$&"));
+            return retry(function () { return fetch(t.url, { method: "POST", body: fd }).then(function (r) { return r.json(); }); }, 2);
+          }).then(function (r) { if (!r.ok) { var e = new Error(r.error || "Не загрузилось."); e.name = "AppError"; throw e; } PH[kind]++; });
+        }, Promise.resolve());
+      }).then(function () {
+        inp.value = ""; st.className = "status ok";
+        st.textContent = "✅ Загружено: " + PH[kind] + ". Сами прочитаем, вписывать не нужно." + (kind === "pass" ? " Нажмите «Отправить»." : "");
+        $("ph-" + kind + "-dt").textContent = "➕ Добавить ещё";
+        if (PH_MARK[kind]) { var f = kind === "egrn" ? $("addr") : $("project_code"); f.value = PH_MARK[kind]; if (typeof saveDraft === "function") saveDraft(); }
+        if (kind === "pass") S.passPhoto = true;
+      }).catch(function (e) {
+        inp.value = ""; st.className = "status err";
+        st.textContent = (PH[kind] > n0 ? "Загружено " + (PH[kind] - n0) + " из " + fs.length + ". " : "") + (e && e.name === "AppError" ? e.message : "Нет связи. Прикрепите ещё раз.");
+      });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".ph-consent"), function (a) { a.onclick = function (e) { e.preventDefault(); openLink(SITE + "soglasie.html"); }; });
+
   // --- выбор доставки, когда документы готовы: Ozon по умолчанию, Яндекс — срочно; входит в стоимость (слово Сергея 03.12.2026) ---
   var DLV = { order: "" };
   function dlvMethod() { var r = document.querySelector('input[name="dlv"]:checked'); return r ? r.value : ""; }
@@ -386,6 +472,7 @@
     $("proj-box").classList.toggle("hidden", !needsProject());
     $("obj-h").textContent = needsProject() ? "Адрес и проект" : "Адрес";
     $("phone-box").classList.toggle("hidden", !needsVisit());  // связь — в Telegram или MAX; телефон нужен только инженеру на выезд
+    phSync();
     show("s-obj");
   }
 
@@ -696,6 +783,19 @@
   }
   ["addr", "project_code", "project_org", "email"].forEach(function (id) {
     $(id).addEventListener("input", function () { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 1200); });
+  });
+
+  // --- «Также у нас» внизу главной (задание KATE 04.12.2026, слово Сергея): выписки ЕГРН — их канал, справки КГИОП — их бот;
+  // адреса дали «Выписки ЕГРН» и «Справки КГИОП» 04.12.2026. В Telegram — телеграм-адреса, в MAX — MAX-адреса.
+  var ALSO = { egrn: { tg: "https://t.me/plan_egrn_spb", max: "https://max.ru/channel_egrn_spravka" },
+               kgiop: { tg: "https://t.me/kgiop_spravka_bot", max: "https://max.ru/id780453702801_1_bot" } };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-also]"), function (a) {
+    var u = ALSO[a.getAttribute("data-also")][PLATFORM === "max" ? "max" : "tg"]; a.href = u;
+    a.onclick = function (e) {
+      e.preventDefault();
+      try { if (TG && TG.openTelegramLink) { TG.openTelegramLink(u); return; } if (MX && MX.openMaxLink) { MX.openMaxLink(u); return; } } catch (x) {}
+      openLink(u);
+    };
   });
 
   // --- обратная связь: «Задать вопрос» на каждом экране клиента (слово Сергея 03.12.2026) ---

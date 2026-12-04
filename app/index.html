@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 </head>
 <body>
 <main id="app">
@@ -33,7 +33,8 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 1. Паспортные данные заказчика — для договоров
 2. Шифр проекта
 3. Дату согласования проекта
-4. Даты начала и окончания работ</div>
+4. Даты начала и окончания работ
+📷 Есть фото паспорта, выписка ЕГРН или титульный лист проекта — можно прислать их вместо ввода.</div>
   <h2>Что заказать?</h2>
   <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Доставка бумажных документов входит в стоимость: Ozon за 1–3 дня или, если срочно, курьер Яндекс Доставки по Петербургу. Адрес спросим, когда документы будут готовы.</p>
   <div id="svc-list" class="list"></div>
@@ -47,6 +48,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 6. Готовые документы присылаем в чат и спрашиваем, как доставить бумажный комплект: Ozon за 1–3 дня или срочно курьером Яндекс Доставки. Доставка входит в стоимость.
 Вопрос — кнопка «Задать вопрос» или просто напишите в чат с ботом.</div>
   <div class="spacer"></div>
+  <div id="also" class="also">Также у нас:<br>📄 <a href="#" data-also="egrn">Выписки ЕГРН</a><br>🏛 <a href="#" data-also="kgiop">Справки КГИОП о статусе объекта, разъяснения по 73-ФЗ и охранное обязательство</a></div>
   <div class="bottom"><button class="main" id="to-obj" disabled>Отметьте услугу</button></div>
 </section>
 
@@ -64,8 +66,21 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     <div id="phone-have" class="hidden">📞 <b id="phone-val"></b> <button class="link" id="phone-change" type="button">изменить</button></div>
   </div>
   <label class="lbl">Точный адрес квартиры <span class="muted small">— как написано в проекте, по желанию</span></label>
+  <label class="agree photo-opt"><input type="checkbox" id="ph-egrn-on"> <span>📄 Есть выписка ЕГРН на квартиру — адрес возьмём из неё</span></label>
+  <div id="ph-egrn-box" class="phbox hidden">
+    <label class="agree quiet"><input type="checkbox" id="ph-egrn-ok"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a></span></label>
+    <label class="drop"><input type="file" id="ph-egrn-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-egrn-dt">📄 Прикрепить выписку ЕГРН — фото или PDF</span></label>
+    <div id="ph-egrn-st" class="status hidden"></div>
+  </div>
   <input type="text" id="addr" class="field" placeholder="Санкт-Петербург, Невский пр., д. 10, кв. 5" autocomplete="street-address">
   <div id="proj-box">
+  <label class="agree photo-opt"><input type="checkbox" id="ph-title-on"> <span>📄 Есть фото титульного листа проекта — шифр, организацию и даты возьмём с него</span></label>
+  <div id="ph-title-box" class="phbox hidden">
+    <label class="agree quiet"><input type="checkbox" id="ph-title-ok"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a></span></label>
+    <label class="drop"><input type="file" id="ph-title-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-title-dt">📄 Прикрепить титульный лист — фото или PDF</span></label>
+    <div id="ph-title-st" class="status hidden"></div>
+  </div>
+  <div id="proj-fields">
     <label class="lbl">Шифр проекта, согласованного в МВК</label>
     <input type="text" id="project_code" class="field" placeholder="Например: 123-2026-АР">
     <label class="lbl">Проектная организация <span class="muted small">— кто сделал проект</span></label>
@@ -76,6 +91,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     <label class="lbl">Период работ <span class="muted small">— начало и конец</span></label>
     <button type="button" class="period empty" id="period"><span id="period-text">Выберите на календаре</span>📅</button>
     <input type="hidden" id="works_start"><input type="hidden" id="works_end">
+  </div>
   </div>
   <label class="lbl">Фото или файлы <span class="muted small">— по желанию</span></label>
   <label class="drop" id="drop">
@@ -148,6 +164,13 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <p class="muted small" id="pass-intro">Впишите данные для договора с подрядчиком и технадзором.</p>
   <div id="cust-box" class="list hidden"></div>
   <div id="pass-form">
+  <label class="agree photo-opt"><input type="checkbox" id="ph-pass-on"> <span>📷 Есть фото паспорта — пришлю фото вместо ввода</span></label>
+  <div id="ph-pass-box" class="phbox hidden">
+    <label class="agree quiet"><input type="checkbox" id="ph-pass-ok"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a></span></label>
+    <label class="drop"><input type="file" id="ph-pass-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-pass-dt">📷 Прикрепить фото: разворот с фотографией и страница с пропиской</span></label>
+    <div id="ph-pass-st" class="status hidden"></div>
+  </div>
+  <div id="pass-fields">
   <label class="lbl">Фамилия, имя, отчество</label>
   <input type="text" id="p-fio" class="field" placeholder="Иванова Мария Петровна" autocomplete="name">
   <div class="two"><div><label class="lbl">Дата рождения</label><input type="date" id="p-birth" class="field"></div>
@@ -160,7 +183,8 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <input type="text" id="p-iby" class="field" placeholder="ГУ МВД России по г. Санкт-Петербургу и Ленинградской области">
   <label class="lbl">Адрес регистрации</label>
   <input type="text" id="p-reg" class="field" placeholder="г. Санкт-Петербург, ул. Садовая, д. 1, кв. 2">
-  <label class="agree quiet"><input type="checkbox" id="p-ok"> <span>Согласен на <a href="#" id="p-consent">обработку персональных данных</a></span></label>
+  </div>
+  <label class="agree quiet" id="p-ok-row"><input type="checkbox" id="p-ok"> <span>Согласен на <a href="#" id="p-consent">обработку персональных данных</a></span></label>
   </div>
   <div id="pass-error" class="status err hidden"></div>
   <button class="link" id="pass-skip" type="button">Впишу позже — после оплаты</button>
@@ -206,7 +230,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
