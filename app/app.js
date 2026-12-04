@@ -86,33 +86,34 @@
   var PASS = { order: "" };
   function openPass(oid) { PASS.order = oid; $("pass-order").textContent = "Заказ " + oid; err("pass-error", ""); show("s-pass"); }
   $("p-consent").onclick = function (e) { e.preventDefault(); openLink(SITE + "soglasie.html"); };
-  function digits(id) { return $(id).value.replace(/\D/g, ""); }
+  // «что впишут, то впишут» (слово Сергея 04.12.2026): обязательны только ФИО в любом виде и согласие, остальное — как ввели
+  var NET_ERR = "Нет связи с сервером. Проверьте интернет и нажмите «Отправить» ещё раз — вписанное не пропадёт.";
+  function isNet(e) { return !e || e.name === "TypeError" || /fetch|network|load failed/i.test(e.message || ""); }
+  function retry(fn, n) { return fn().catch(function (e) { if (n > 0 && isNet(e)) return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return retry(fn, n - 1); }); throw e; }); }
   $("pass-send").onclick = function () {
     err("pass-error", "");
-    var v = { fio: $("p-fio").value.trim(), birth_date: $("p-birth").value, birth_place: $("p-bplace").value.trim(), ser: digits("p-ser"),
-              num: digits("p-num"), issued_date: $("p-idate").value, issued_by: $("p-iby").value.trim(), code: $("p-code").value.trim(),
+    var v = { fio: $("p-fio").value.trim(), birth_date: $("p-birth").value, birth_place: $("p-bplace").value.trim(), ser: $("p-ser").value.trim(),
+              num: $("p-num").value.trim(), issued_date: $("p-idate").value, issued_by: $("p-iby").value.trim(), code: $("p-code").value.trim(),
               reg_addr: $("p-reg").value.trim(), consent: $("p-ok").checked };
-    var bad = v.fio.split(/\s+/).length < 2 ? "Впишите фамилию, имя и отчество полностью." : !v.birth_date ? "Укажите дату рождения."
-      : v.birth_place.length < 2 ? "Укажите место рождения — как в паспорте." : v.ser.length !== 4 || v.num.length !== 6 ? "Серия — 4 цифры, номер — 6 цифр."
-      : !v.issued_date ? "Укажите дату выдачи паспорта." : v.issued_by.length < 5 ? "Укажите, кем выдан паспорт."
-      : !/^\d{3}-?\d{3}$/.test(v.code) ? "Код подразделения — 6 цифр, например 780-012." : v.reg_addr.length < 10 ? "Укажите адрес регистрации полностью."
-      : !v.consent ? "Отметьте согласие на обработку персональных данных." : "";
+    var bad = !v.fio ? "Впишите фамилию заказчика." : !v.consent ? "Отметьте согласие на обработку персональных данных." : "";
     if (bad) { err("pass-error", bad); return; }
     var b = $("pass-send"); b.disabled = true; b.textContent = "⏳ Отправляем…";
-    post("passtoken", { order_id: PASS.order }).then(function (t) {
-      if (!t.ok) throw new Error(t.error || "Не получилось. Откройте приложение заново.");
+    retry(function () { return post("passtoken", { order_id: PASS.order }); }, 2).then(function (t) {
+      if (!t.ok) { var e = new Error(t.error || "Не получилось. Закройте приложение и откройте снова."); e.name = "AppError"; throw e; }
       v.token = t.token;
-      return fetch(t.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) }).then(function (r) { return r.json(); });
+      return retry(function () {
+        return fetch(t.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) }).then(function (r) { return r.json(); });
+      }, 2);
     }).then(function (r) {
       b.disabled = false; b.textContent = "Отправить";
-      if (!r.ok) { err("pass-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
+      if (!r.ok) { err("pass-error", r.error || "Не получилось. Нажмите «Отправить» ещё раз."); return; }
       ["p-fio", "p-birth", "p-bplace", "p-ser", "p-num", "p-idate", "p-iby", "p-code", "p-reg"].forEach(function (id) { $(id).value = ""; });
       $("p-ok").checked = false;
       $("done-icon").textContent = "✅"; $("done-title").textContent = "Паспортные данные получены";
       $("done-text").textContent = "Спасибо! Подставим их в договоры по заказу " + PASS.order + ". В чат с ботом их писать не нужно.";
       $("done-summary").textContent = ""; $("pay-again").classList.add("hidden"); show("s-done");
       MY.forEach(function (o) { if (o.id === PASS.order) o.passport = "done"; }); renderMy(MY);
-    }).catch(function (e) { b.disabled = false; b.textContent = "Отправить"; err("pass-error", (e && e.message) || "Нет связи с сервером. Попробуйте ещё раз."); });
+    }).catch(function (e) { b.disabled = false; b.textContent = "Отправить"; err("pass-error", e && e.name === "AppError" ? e.message : NET_ERR); });
   };
   // --- выбор доставки, когда документы готовы: Ozon по умолчанию, Яндекс — срочно; входит в стоимость (слово Сергея 03.12.2026) ---
   var DLV = { order: "" };
