@@ -34,6 +34,7 @@
     }).join("");
   }
   function show(id) {
+    ev("screen", id);
     Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
     var sc = $(id); sc.classList.remove("hidden"); window.scrollTo(0, 0);
     var st = sc.querySelector(".steps"); if (st && STEP_OF[id] !== undefined && !(id === "s-pass" && PASS.after)) { st.innerHTML = stepsHtml(id === "s-svc" ? "" : id); st.classList.toggle("many", stepSeq().length > 3); st.classList.remove("hidden"); }
@@ -62,6 +63,38 @@
     return fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(auth(body)) })
       .then(function (r) { return r.json(); });
   }
+  // --- учёт пути клиента (задание KATE 04.12.2026): экраны, нажатия, какие поля тронуты (без значений), ошибки — пачкой на наш сервер ---
+  var EVQ = [], EVT = null, EVLAST = ["", 0];
+  function ev(kind, what) {
+    if (!AUTH) return;
+    EVQ.push([Date.now(), kind, String(what || "").replace(/\s+/g, " ").trim().slice(0, 80)]);
+    if (EVQ.length > 60) evFlush(); else if (!EVT) EVT = setTimeout(evFlush, 5000);
+  }
+  function evFlush() {
+    if (EVT) { clearTimeout(EVT); EVT = null; }
+    if (!EVQ.length) return;
+    var b = JSON.stringify(auth({ ev: EVQ.splice(0, 150), now: Date.now() }));
+    try { fetch(API + "ev", { method: "POST", headers: { "Content-Type": "text/plain" }, body: b, keepalive: b.length < 60000 }).catch(function () {}); } catch (e) {}
+  }
+  function evName(t) {
+    var cb = t.closest("#cust-box"); if (cb) return /Другой заказчик/.test((t.closest("label, .svc, button") || t).textContent) ? "Другой заказчик" : "Заказчик тот же";  // фамилий в учёт не пишем
+    var x = (t.getAttribute("aria-label") || t.innerText || t.value || "").replace(/\s+/g, " ").trim();
+    if (t.tagName === "LABEL" && t.closest("#svc-list")) x = (t.querySelector("b") || t).textContent;
+    return (x || t.id || t.tagName).slice(0, 50);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("button, a, label, .day, .slot, [data-d]");
+    if (!t) return;
+    var n = evName(t), now = Date.now();
+    if (EVLAST[0] === n && now - EVLAST[1] < 400) return;  // щелчок по подписи галочки даёт второй щелчок по самой галочке
+    EVLAST = [n, now]; ev("click", n);
+  }, true);
+  document.addEventListener("change", function (e) {
+    var t = e.target; if (!t || !t.id || t.type === "checkbox" || t.type === "radio") return;
+    ev("field", t.id === "works_start" || t.id === "works_end" ? "works" : t.id);
+  }, true);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { ev("hide"); evFlush(); } else ev("show"); });
+  window.addEventListener("pagehide", evFlush);
   function openLink(url) { try { if (TG) { TG.openLink(url); return; } if (MX) { MX.openLink(url); return; } } catch (e) {} window.open(url, "_blank"); }
   function writeUs() {
     var link = "https://t.me/" + (S.bot || "vvod_spb_bot");
@@ -300,7 +333,7 @@
   $("phone").oninput = function () { err("phone-err", ""); };
   $("phone-change").onclick = function () { $("phone").value = S.phone; S.phone = ""; renderPhone(); showPhoneInput(); };
   function ruDate(iso) { var d = new Date(iso + "T12:00:00"); return WD[(d.getDay() + 6) % 7] + ", " + d.getDate() + " " + MONTHS[d.getMonth()]; }
-  function err(id, text) { var e = $(id); if (!text) { e.classList.add("hidden"); return; } e.textContent = text; e.classList.remove("hidden"); }
+  function err(id, text) { var e = $(id); if (!text) { e.classList.add("hidden"); return; } ev("error", text); e.textContent = text; e.classList.remove("hidden"); }
 
   // --- 1. услуги ---
   function renderSvc() {
@@ -696,7 +729,10 @@
                   if (r.cur) { S.draftOrder = r.cur.id; S.draftPass = !!r.cur.passport; }  // брошенный до сохранения черновик: продолжаем его
                   S.customers = r.customers || []; loadLabels(r.labels_url);
                 }).catch(function () {}); }
-    var sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || Q.get("tgWebAppStartParam") || Q.get("startapp") || "";
+    var sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || (MX && MX.initDataUnsafe && MX.initDataUnsafe.start_param) || Q.get("tgWebAppStartParam") || Q.get("WebAppStartParam") || Q.get("startapp") || "";
+    ev("open", (sp ? "по ссылке «" + String(sp).slice(0, 20) + "»" : TK ? "кнопкой в чате" : "из меню бота"));
+    // вошёл по ссылке мимо «Старт» (карточка через @, ссылки соседей): просим разрешить боту писать — иначе ни оплата, ни документы до него не дойдут
+    if (TG && sp && !/^o-/.test(sp) && TG.requestWriteAccess) { try { TG.requestWriteAccess(function (ok) { ev("click", ok ? "разрешил боту писать" : "не разрешил боту писать"); }); } catch (e) {} }
     if (/^o-V-\d{6}-\d{2,3}$/.test(sp)) {  // вернулся со страницы оплаты (back.html): сразу к заказу
       S.order = sp.slice(2); S.payUrl = S.cardUrl = ""; doneButtons(false);
       $("done-icon").textContent = "⏳"; $("done-title").textContent = "Проверяем оплату";
