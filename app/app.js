@@ -255,7 +255,7 @@
   };
   // --- фото вместо ввода (задание KATE 04.12.2026, слово Сергея): паспорт, выписка ЕГРН, титульный лист. Файл уходит прямо на reg.ru
   // (photo.php) и хранится на ПК «Рязань», как паспортные данные; наш сервер его не видит. Читают люди по ссылке из бота.
-  var PH_MARK = { egrn: "по выписке ЕГРН", title: "по титульному листу" };  // что встаёт в поле вместо вписанного
+  var PH_MARK = { egrn: "по выписке ЕГРН", title: "по согласованному листу" };  // выписку ЕГРН из формы убрали (Сергей 04.12.2026), фото по ней принимает только сервер  // что встаёт в поле вместо вписанного
   var PH = { pass: 0, egrn: 0, title: 0 }, PHTOK = null;
   function phToken(oid, early) {
     if (PHTOK && PHTOK.order === oid && PHTOK.until > Date.now()) return Promise.resolve(PHTOK);
@@ -283,24 +283,22 @@
     var on = $("ph-" + kind + "-on").checked;
     $("ph-" + kind + "-box").classList.toggle("hidden", !on);
     if (kind === "pass") $("pass-fields").classList.toggle("hidden", on);
-    if (kind === "egrn") { $("addr-wrap").classList.toggle("hidden", on); if (!on && $("addr").value === PH_MARK.egrn) $("addr").value = ""; }
-    if (kind === "title") {  // титул закрывает адрес, шифр и организацию (Сергей 04.12.2026); дата согласования остаётся
+    if (kind === "title") {  // согласованный лист закрывает адрес, шифр, организацию и дату согласования (Сергей 04.12.2026)
       $("proj-fields").classList.toggle("hidden", on);
-      $("proj-count").textContent = on ? "· осталась 1 дата" : "· 4 поля — или фото титульного листа";
+      $("proj-count").textContent = on ? "· всё возьмём с листа" : "· 4 поля — или фото согласованного листа";
       if (!on) { if ($("project_code").value === PH_MARK.title) $("project_code").value = ""; if ($("addr").value === PH_MARK.title) $("addr").value = ""; }
     }
   }
   function phSync() {  // вернулся к черновику, где уже стоит «по выписке ЕГРН» — галочка и отметка, что прислано
-    ["egrn", "title"].forEach(function (k) {
-      var f = k === "egrn" ? $("addr") : $("project_code");
-      if (k === "egrn" && needsProject()) return;
+    ["title"].forEach(function (k) {
+      var f = $("project_code");
       if (f.value === PH_MARK[k] && !$("ph-" + k + "-on").checked) {
         $("ph-" + k + "-on").checked = true; phPaint(k);
         if (!PH[k]) { var st = $("ph-" + k + "-st"); st.className = "status ok"; st.textContent = "✅ Уже прислано раньше. Можно добавить ещё."; }
       }
     });
   }
-  ["pass", "egrn", "title"].forEach(function (kind) {
+  ["pass", "title"].forEach(function (kind) {
     $("ph-" + kind + "-on").onchange = function () { phPaint(kind); err("pass-error", ""); err("obj-error", ""); };
     $("ph-" + kind + "-file").onchange = function () {
       var inp = this, fs = Array.prototype.slice.call(inp.files || []), st = $("ph-" + kind + "-st");
@@ -496,7 +494,6 @@
     $("addr-blk").classList.toggle("hidden", proj);
     $("works-box").classList.toggle("hidden", !proj);
     $("consent2-blk").classList.toggle("hidden", !!S.consent);
-    if (proj && $("ph-egrn-on").checked) { $("ph-egrn-on").checked = false; phPaint("egrn"); }
     phSync(); worksPaint();
     show("s-obj");
   }

@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=18">
+<link rel="stylesheet" href="app.css?v=19">
 </head>
 <body>
 <main id="app">
@@ -26,15 +26,15 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="hero">
     <h1>Ввод в эксплуатацию после перепланировки</h1>
     <p>Документы для приёмки перепланировки квартиры в Петербурге, когда работы уже сделаны.</p>
+    <p class="fast">⏱ Оформление — около 2 минут</p>
   </div>
   <div id="todo" class="hidden"></div>
   <div class="steps"></div>
   <div id="prep" class="prep"><b>📋 Подготовьте заранее для пакета документов:</b>
-1. Паспортные данные заказчика — для договоров
-2. Шифр проекта
-3. Дату согласования проекта
-4. Даты начала и окончания работ
-📷 Есть фото паспорта, выписка ЕГРН или титульный лист проекта — можно прислать их вместо ввода.</div>
+1. Паспорт заказчика — для договоров
+2. Согласованный лист проекта — титульный лист со штампом согласования
+3. Сроки работ — или отметьте «Квартира готова к вводу»
+📷 Вместо ввода можно прикрепить фото или сканы паспорта и согласованного листа: тогда заполнять ничего не нужно, всё заполним сами — так ещё быстрее.</div>
   <h2>Что заказать?</h2>
   <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Доставка бумажных документов входит в стоимость: Ozon за 1–3 дня или, если срочно, курьер Яндекс Доставки по Петербургу. Адрес спросим, когда документы будут готовы.</p>
   <div id="svc-list" class="list"></div>
@@ -57,7 +57,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <h2 id="obj-h">Адрес и проект</h2>
   <div id="consent2-blk" class="blk hidden">
     <div class="blk-h">✅ Согласие <i>· нужно, если прикрепляете фото</i></div>
-    <label class="agree"><input type="checkbox" id="consent2" class="consent-cb"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a>: паспортные данные и фото документов — паспорта, выписки ЕГРН, титульного листа проекта</span></label>
+    <label class="agree"><input type="checkbox" id="consent2" class="consent-cb"> <span>Согласен на <a href="#" class="ph-consent">обработку персональных данных</a>: паспортные данные и фото документов — паспорта и листов проекта</span></label>
   </div>
   <div id="phone-box" class="blk pbox">
     <div class="blk-h">📞 Телефон для инженера <i>· 1 поле</i></div>
@@ -71,22 +71,17 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     <div id="phone-have" class="hidden">📞 <b id="phone-val"></b> <button class="link" id="phone-change" type="button">изменить</button></div>
   </div>
   <div id="addr-blk" class="blk">
-    <div class="blk-h">🏠 Адрес квартиры <i>· 1 поле — или выписка ЕГРН</i></div>
-    <label class="agree photo-opt"><input type="checkbox" id="ph-egrn-on"> <span>📄 Есть выписка ЕГРН на квартиру — адрес возьмём из неё</span></label>
-    <div id="ph-egrn-box" class="phbox hidden">
-      <label class="drop"><input type="file" id="ph-egrn-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-egrn-dt">📄 Прикрепить выписку ЕГРН — фото или PDF</span></label>
-      <div id="ph-egrn-st" class="status hidden"></div>
-    </div>
+    <div class="blk-h">🏠 Адрес квартиры <i>· 1 поле</i></div>
     <div id="addr-wrap">
       <label class="lbl">Точный адрес квартиры <span class="muted small">— как в проекте, по желанию</span></label>
       <input type="text" id="addr" class="field" placeholder="Санкт-Петербург, Невский пр., д. 10, кв. 5" autocomplete="street-address">
     </div>
   </div>
   <div id="proj-box" class="blk">
-    <div class="blk-h">📐 Проект <i id="proj-count">· 4 поля — или фото титульного листа</i></div>
-    <label class="agree photo-opt"><input type="checkbox" id="ph-title-on"> <span>📄 Есть фото титульного листа — адрес, шифр и проектную организацию возьмём с него</span></label>
+    <div class="blk-h">📐 Проект <i id="proj-count">· 4 поля — или фото согласованного листа</i></div>
+    <label class="agree photo-opt"><input type="checkbox" id="ph-title-on"> <span>📄 Есть фото согласованного листа проекта (титул со штампом согласования) — всё возьмём с него</span></label>
     <div id="ph-title-box" class="phbox hidden">
-      <label class="drop"><input type="file" id="ph-title-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-title-dt">📄 Прикрепить титульный лист — фото или PDF</span></label>
+      <label class="drop"><input type="file" id="ph-title-file" accept="image/*,application/pdf,.pdf" multiple><span id="ph-title-dt">📄 Прикрепить согласованный лист — фото или PDF</span></label>
       <div id="ph-title-st" class="status hidden"></div>
     </div>
     <div id="proj-fields">
@@ -95,9 +90,9 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
       <input type="text" id="project_code" class="field" placeholder="Например: 123-2026-АР">
       <label class="lbl">Проектная организация <span class="muted small">— кто сделал проект</span></label>
       <input type="text" id="project_org" class="field" placeholder="Название фирмы">
+      <label class="lbl">Дата согласования проекта <span class="muted small">— с неё начинается договор технадзора</span></label>
+      <button type="button" class="period empty" id="pdate"><span id="pdate-text">Выберите на календаре</span>📅</button>
     </div>
-    <label class="lbl">Дата согласования проекта <span class="muted small">— по желанию</span></label>
-    <button type="button" class="period empty" id="pdate"><span id="pdate-text">Выберите на календаре</span>📅</button>
     <input type="hidden" id="project_date">
   </div>
   <div id="works-box" class="blk">
@@ -182,7 +177,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <p class="muted" id="pass-order"></p>
   <div class="blk" id="consent-blk">
     <div class="blk-h">✅ Согласие <i>· одна галочка на всё</i></div>
-    <label class="agree"><input type="checkbox" id="p-ok" class="consent-cb"> <span>Согласен на <a href="#" id="p-consent">обработку персональных данных</a>: паспортные данные и фото документов — паспорта, выписки ЕГРН, титульного листа проекта</span></label>
+    <label class="agree"><input type="checkbox" id="p-ok" class="consent-cb"> <span>Согласен на <a href="#" id="p-consent">обработку персональных данных</a>: паспортные данные и фото документов — паспорта и листов проекта</span></label>
   </div>
   <div class="blk">
   <div class="blk-h">🪪 Паспортные данные заказчика <i id="pass-count">· 9 полей — или фото паспорта</i></div>
@@ -254,7 +249,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
