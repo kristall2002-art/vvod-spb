@@ -51,8 +51,8 @@
       + seq.map(function (x) { return STEP_NAME[x].toLowerCase(); }).join(", ") + ". Оплатить можно и потом — заказ сохранится.";
     if (id === "s-pass" && PASS.after) return "<b>Паспортные данные заказчика</b> — нужны для договоров по оплаченному заказу.";
     var what = { "s-pass": custIds().length ? "выберите заказчика или впишите нового — для договоров." : "данные заказчика для договоров. Обязательна только фамилия.",
-                 "s-obj": needsProject() ? "телефон для связи, адрес квартиры и данные проекта. Кроме телефона, всё по желанию — вписанное запоминаем."
-                   : "телефон для связи и адрес квартиры. Адрес по желанию — вписанное запоминаем.",
+                 "s-obj": (needsVisit() ? "телефон для инженера, " : "") + (needsProject() ? "адрес квартиры и данные проекта" : "адрес квартиры")
+                   + ". " + (needsVisit() ? "Кроме телефона, всё" : "Всё") + " по желанию — вписанное запоминаем.",
                  "s-visit": "день и время выезда кадастрового инженера.",
                  "s-pay": "проверьте заказ и оплатите по СБП (QR-код или приложение банка) или картой." }[id];
     return what ? "<b>Шаг " + n + " из " + m + "</b> — " + what : "";
@@ -352,6 +352,7 @@
   function goObj() {
     $("proj-box").classList.toggle("hidden", !needsProject());
     $("obj-h").textContent = needsProject() ? "Адрес и проект" : "Адрес";
+    $("phone-box").classList.toggle("hidden", !needsVisit());  // связь — в Telegram или MAX; телефон нужен только инженеру на выезд
     show("s-obj");
   }
 
@@ -374,7 +375,7 @@
   $("to-visit").onclick = function () {
     err("obj-error", "");
     if (!S.phone && phoneTyped()) savePhone();  // вписал номер, но «Сохранить» не нажал
-    if (!S.phone) { err("obj-error", "Нужен телефон — поделитесь им кнопкой вверху или впишите номер."); return; }
+    if (needsVisit() && !S.phone) { err("obj-error", "Для выезда инженера нужен телефон — поделитесь им кнопкой вверху или впишите номер."); return; }  // телефон — только для переобмера (Сергей 04.12.2026)
     // адрес, шифр, фирма, даты — по желанию и без сверки дат: «что впишут, то впишут» (слово Сергея 04.12.2026)
     saveDraft();
     if (needsVisit()) { renderCal(); show("s-visit"); } else { summary(); show("s-pay"); }
@@ -444,8 +445,7 @@
   $("pay").onclick = function () { sendOrder(false); };
   function sendOrder(later) {
     err("pay-error", "");
-    var email = $("email").value.trim();
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err("pay-error", "Проверьте адрес почты."); return; }
+    var email = "";  // почту не спрашиваем: чек — на почту магазина (Сергей 03.12 и 04.12.2026)
     var promo = $("promo").value.trim();
     if (later) promo = "";
     var b = later ? $("pay-later") : $("pay"); b.disabled = true; b.textContent = later ? "⏳ Сохраняем…" : promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";

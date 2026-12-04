@@ -35,12 +35,11 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div id="my-box" class="hidden"><h2>Ваши заказы</h2><div id="my-list" class="list"></div></div>
   <button class="link" id="how-btn" type="button">Как это работает</button>
   <div id="how" class="note hidden">1. Отмечаете услуги.
-2. Оставляете телефон. Для пакета документов пишете адрес как в проекте, шифр проекта, согласованного в МВК, проектную организацию и даты — всё делается удалённо.
-3. Для переобмера выбираете день и время выезда кадастрового инженера.
-4. Оплачиваете одним платежом на странице ЮKassa. Чек придёт на почту, если укажете её.
+2. Для пакета документов выбираете или вписываете заказчика для договоров, пишете адрес как в проекте, шифр проекта, проектную организацию и даты — всё удалённо, всё по желанию.
+3. Для переобмера оставляете телефон и выбираете день и время выезда кадастрового инженера.
+4. Оплачиваете одним платежом по СБП или картой — сразу или потом из «Ваших заказов».
 5. Пакет готовим 3 дня. Сколько прошло и сколько осталось — в разделе «Ваши заказы» здесь или командой /zakaz в чате с ботом.
-6. После оплаты пакета вписываете паспортные данные заказчика для договоров — форма здесь, в приложении.
-7. Готовые документы присылаем в чат и спрашиваем, как доставить бумажный комплект: Ozon за 1–3 дня или срочно курьером Яндекс Доставки. Доставка входит в стоимость.
+6. Готовые документы присылаем в чат и спрашиваем, как доставить бумажный комплект: Ozon за 1–3 дня или срочно курьером Яндекс Доставки. Доставка входит в стоимость.
 Вопрос — кнопка «Задать вопрос» или просто напишите в чат с ботом.</div>
   <div class="spacer"></div>
   <div class="bottom"><button class="main" id="to-obj" disabled>Отметьте услугу</button></div>
@@ -105,8 +104,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="steps"></div>
   <h2>Проверьте и оплатите</h2>
   <div class="summary cart" id="summary"></div>
-  <label class="lbl">Почта для чека <span class="muted small">— по желанию</span></label>
-  <input type="email" id="email" class="field" placeholder="name@mail.ru" autocomplete="email">
+  <input type="hidden" id="email"><!-- почту не спрашиваем: связь в Telegram или MAX, чек — на почту магазина (Сергей 04.12.2026) -->
   <div id="promo-box" class="hidden">
     <label class="lbl">Промокод <span class="muted small">— для пробного заказа, без денег</span></label>
     <input type="text" id="promo" class="field" placeholder="VVOD-0000" autocomplete="off" autocapitalize="characters">
@@ -203,7 +201,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
