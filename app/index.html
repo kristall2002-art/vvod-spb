@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=14">
+<link rel="stylesheet" href="app.css?v=15">
 </head>
 <body>
 <main id="app">
@@ -32,6 +32,11 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <h2>Что заказать?</h2>
   <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Доставка бумажных документов входит в стоимость: Ozon за 1–3 дня или, если срочно, курьер Яндекс Доставки по Петербургу. Адрес спросим, когда документы будут готовы.</p>
   <div id="svc-list" class="list"></div>
+  <div id="prep" class="prep"><b>📋 Подготовьте заранее для пакета документов:</b>
+1. Паспортные данные заказчика — для договоров
+2. Шифр проекта
+3. Дату согласования проекта
+4. Даты начала и окончания работ</div>
   <div id="my-box" class="hidden"><h2>Ваши заказы</h2><div id="my-list" class="list"></div></div>
   <button class="link" id="how-btn" type="button">Как это работает</button>
   <div id="how" class="note hidden">1. Отмечаете услуги.
