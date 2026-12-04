@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=10">
+<link rel="stylesheet" href="app.css?v=11">
 </head>
 <body>
 <main id="app">
@@ -59,7 +59,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     </div>
     <div id="phone-have" class="hidden">📞 <b id="phone-val"></b> <button class="link" id="phone-change" type="button">изменить</button></div>
   </div>
-  <label class="lbl">Точный адрес квартиры <span class="muted small">— как написано в проекте</span></label>
+  <label class="lbl">Точный адрес квартиры <span class="muted small">— как написано в проекте, по желанию</span></label>
   <input type="text" id="addr" class="field" placeholder="Санкт-Петербург, Невский пр., д. 10, кв. 5" autocomplete="street-address">
   <div id="proj-box">
     <label class="lbl">Шифр проекта, согласованного в МВК</label>
@@ -67,7 +67,8 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     <label class="lbl">Проектная организация <span class="muted small">— кто сделал проект</span></label>
     <input type="text" id="project_org" class="field" placeholder="Название фирмы">
     <label class="lbl">Дата согласования проекта</label>
-    <input type="date" id="project_date" class="field">
+    <button type="button" class="period empty" id="pdate"><span id="pdate-text">Выберите на календаре</span>📅</button>
+    <input type="hidden" id="project_date">
     <label class="lbl">Период работ <span class="muted small">— начало и конец</span></label>
     <button type="button" class="period empty" id="period"><span id="period-text">Выберите на календаре</span>📅</button>
     <input type="hidden" id="works_start"><input type="hidden" id="works_end">
@@ -81,7 +82,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div id="obj-error" class="status err hidden"></div>
   <div class="spacer"></div>
   <div class="bottom">
-    <button class="ghost" data-back="s-svc">Назад</button>
+    <button class="ghost" id="obj-back">Назад</button>
     <button class="main" id="to-visit">Далее</button>
   </div>
 </section>
@@ -128,14 +129,20 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="summary" id="done-summary"></div>
   <div class="spacer"></div>
   <div class="bottom col">
-    <button class="main" id="pay-again">Открыть оплату ещё раз</button>
-    <button class="ghost" id="close">Вернуться в чат</button>
+    <button class="main pay" id="pay-again">⚡ Оплатить по СБП — QR-код или банк</button>
+    <button class="ghost" id="pay-card">💳 Оплатить картой</button>
+    <button class="ghost" id="to-home">📋 К моим заказам</button>
+    <button class="ghost" id="close">Вернуться в чат с ботом</button>
   </div>
 </section>
 
 <section id="s-pass" class="screen hidden">
-  <h2>Паспортные данные заказчика</h2>
+  <div class="steps"></div>
+  <h2>Данные заказчика</h2>
   <p class="muted" id="pass-order"></p>
+  <div id="pass-have" class="pbox hidden">✅ Паспортные данные по этому заказу уже получены — вписывать заново не нужно.
+    <button class="main" id="pass-next" type="button">Дальше — адрес и проект</button>
+    <p class="muted small">Поменять данные — впишите их ниже заново и нажмите «Отправить».</p></div>
   <p class="muted small">Нужны для договоров с подрядчиком и технадзором. Впишите как в паспорте. Данные уходят прямо на компьютер в России, минуя мессенджер, и хранятся до 40 дней — пока готовим и передаём документы. Фото паспорта не нужно.</p>
   <label class="lbl">Фамилия, имя, отчество</label>
   <input type="text" id="p-fio" class="field" placeholder="Иванова Мария Петровна" autocomplete="name">
@@ -151,6 +158,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <input type="text" id="p-reg" class="field" placeholder="г. Санкт-Петербург, ул. Садовая, д. 1, кв. 2">
   <label class="agree"><input type="checkbox" id="p-ok"> <span>Даю <a href="#" id="p-consent">согласие на обработку персональных данных</a> для подготовки договоров по заказу</span></label>
   <div id="pass-error" class="status err hidden"></div>
+  <button class="link" id="pass-skip" type="button">Впишу позже — после оплаты</button>
   <div class="spacer"></div>
   <div class="bottom">
     <button class="ghost" data-back="s-svc">Назад</button>
@@ -177,7 +185,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 </section>
 
 <div id="wsheet" class="wsheet hidden" role="dialog" aria-label="Период работ">
-  <div class="top"><button type="button" id="ws-cancel">Отмена</button><b>Период работ</b><button type="button" id="ws-reset">Сбросить</button></div>
+  <div class="top"><button type="button" id="ws-cancel">Отмена</button><b id="ws-title">Период работ</b><button type="button" id="ws-reset">Сбросить</button></div>
   <div class="hint" id="ws-hint"></div>
   <div class="wk"><span>пн</span><span>вт</span><span>ср</span><span>чт</span><span>пт</span><span>сб</span><span>вс</span></div>
   <div class="scroll" id="ws-scroll"></div>
@@ -193,7 +201,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
