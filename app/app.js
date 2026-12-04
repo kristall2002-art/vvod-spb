@@ -151,7 +151,8 @@
     ids.concat(["new"]).forEach(function (id) {
       var l = document.createElement("label"); l.className = "svc cust" + (S.cust === id ? " on" : "");
       l.innerHTML = "<b></b><small></small>";
-      l.querySelector("b").textContent = id === "new" ? "Другой заказчик" : "Заказчик тот же: " + custName(id);
+      var nm = S.labels && S.labels[id];
+      l.querySelector("b").textContent = id === "new" ? "Другой заказчик" : nm ? "Заказчик тот же: " + nm : "Заказчик тот же, что в заказе " + id;
       l.querySelector("small").textContent = id === "new" ? "вписать данные из паспорта" : (id === S.order ? "данные по этому заказу уже получены" : "данные из заказа " + id + " — вписывать не нужно");
       l.onclick = function (e) { e.preventDefault(); S.cust = id; renderCust(); err("pass-error", ""); };
       box.appendChild(l);
