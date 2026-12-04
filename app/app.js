@@ -572,11 +572,14 @@
     picked().forEach(function (s) { var d = document.createElement("div"); d.innerHTML = "<span></span><b></b>"; d.firstChild.textContent = s.short; d.lastChild.textContent = rub(s.price); box.appendChild(d); });
     var t = document.createElement("div"); t.className = "sum"; t.innerHTML = "<span>Итого, одной оплатой</span><b></b>"; t.lastChild.textContent = rub(total()); box.appendChild(t);
     var p = document.createElement("p"); p.className = "muted small";
-    var v = function (id) { return $(id).value.trim(); }, L = ["🏠 " + v("addr")];
-    if (needsProject()) {
+    var v = function (id) { return $(id).value.trim(); }, bySheet = needsProject() && v("project_code") === PH_MARK.title;
+    var L = bySheet ? ["📐 Адрес и данные проекта — по согласованному листу"] : ["🏠 " + v("addr")];
+    if (needsProject() && !bySheet) {
       var pr = [v("project_code"), v("project_org")].filter(Boolean).join(" · ");
       if (pr) L.push("📐 Проект " + pr);
       if (v("project_date")) L.push("📅 Согласован " + ruDate(v("project_date")));
+    }
+    if (needsProject()) {
       var ws = v("works_start"), we = v("works_end");
       if (v("works_now") === "1") L.push("🛠 Сроки работ: текущие даты — квартира готова к вводу");
       else if (ws || we) L.push("🛠 Работы: " + (ws ? ruDate(ws) : "…") + " — " + (we ? ruDate(we) : "…"));
