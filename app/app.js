@@ -561,7 +561,7 @@
     if (needsVisit()) L.push("📅 Выезд: " + ruDate(S.date) + ", " + S.slot);
     if (needsVisit() && S.phone) L.push("📞 " + S.phone);
     if (S.files) L.push("📎 Файлов: " + S.files);
-    if (needsProject()) { L.push("⏱ Пакет готовим 3 дня"); L.push("📝 После оплаты попросим паспортные данные заказчика для договоров"); }
+    if (needsProject()) { L.push("⏱ Пакет готовим 3 дня"); L.push(S.passDone || S.passFrom ? "📝 Данные заказчика для договоров получены" : "📝 После оплаты попросим паспортные данные заказчика для договоров"); }
     L.push("📦 Доставка входит в стоимость: Ozon или, если срочно, Яндекс. Адрес спросим, когда документы будут готовы");
     p.textContent = L.join("\n");
     box.appendChild(p);
