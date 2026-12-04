@@ -80,12 +80,38 @@
         d.appendChild(pr);
       }
       if (o.delivery) { var dl = document.createElement("small"); dl.className = "dl"; dl.textContent = "📦 Доставка: " + o.delivery; d.appendChild(dl); }
-      if (o.passport === "done") { var pd = document.createElement("small"); pd.className = "dl"; pd.textContent = "🪪 Паспортные данные получены"; d.appendChild(pd); }
-      if (o.pay_url) { var a = document.createElement("a"); a.href = "#"; a.textContent = " Оплатить"; a.onclick = function (e) { e.preventDefault(); openLink(o.pay_url); }; d.lastChild.appendChild(a); }
+      if (o.passport === "done" || (o.pass_given && o.can_pay)) { var pd = document.createElement("small"); pd.className = "dl"; pd.textContent = "🪪 Паспортные данные получены"; d.appendChild(pd); }
+      if (o.can_pay) {  // неоплаченный заказ висит здесь: дописать и оплатить, когда удобно (слово Сергея 04.12.2026)
+        var row = document.createElement("div"); row.className = "myact";
+        row.innerHTML = '<button type="button" class="ghost">✏️ Продолжить</button><button type="button" class="main pay">💳 Оплатить</button>';
+        row.firstChild.onclick = function () { resumeOrder(o); };
+        row.lastChild.onclick = function () { payOrder(o, row.lastChild); };
+        d.appendChild(row);
+      }
       box.appendChild(d);
     });
     $("my-box").classList.remove("hidden");
     renderTodo(list);
+  }
+  function resumeOrder(o) {  // «Продолжить»: заказ со всем вписанным — снова в шаги
+    var e = o.edit || {};
+    S.order = o.id; S.passDone = !!o.pass_given; S.passFrom = "";
+    if (e.services && e.services.length) { S.picked = e.services.slice(); renderSvc(); updSvc(); }
+    Object.keys(DRAFT).forEach(function (k) { if (e[k] !== undefined) $(DRAFT[k]).value = e[k]; });
+    periodShow(); passStep();
+  }
+  function payOrder(o, btn) {  // «Оплатить» прямо из «Ваших заказов»
+    btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
+    post("pay", { order_id: o.id }).then(function (r) {
+      btn.disabled = false; btn.textContent = "💳 Оплатить";
+      if (!r.ok) { alert(r.error || "Не получилось. Попробуйте ещё раз."); return; }
+      S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; S.passDone = !!o.pass_given;
+      $("done-icon").textContent = "💳"; $("done-title").textContent = "Оплата открыта";
+      $("done-summary").textContent = "🧾 Заказ " + r.order_id + "\n" + o.services_ru.map(function (x) { return "• " + x; }).join("\n") + "\n💰 Итого: " + rub(r.price);
+      if (r.test) { $("done-text").textContent = "Просмотр: оплата выключена."; doneButtons(false); show("s-done"); return; }
+      $("done-text").textContent = "Открыли оплату по СБП: на компьютере там QR-код, на телефоне — выбор банка. Картой — кнопка ниже. После оплаты вернётесь сюда сами, оплата подтвердится в течение минуты. Ссылка действует 1 час.";
+      doneButtons(true); show("s-done"); openLink(S.payUrl); watch();
+    }).catch(function () { btn.disabled = false; btn.textContent = "💳 Оплатить"; alert("Нет связи с сервером. Попробуйте ещё раз."); });
   }
   // --- что ждёт клиента по оплаченным заказам: паспорт для договора, выбор доставки — карточками вверху первого экрана ---
   var MY = [];
@@ -373,19 +399,22 @@
   $("pay-back").onclick = function () { show(needsVisit() ? "s-visit" : "s-obj"); };
   $("obj-back").onclick = function () { saveDraft(); passStep(); };
   $("offer").onclick = function (e) { e.preventDefault(); openLink(S.offer); };
-  $("pay").onclick = function () {
+  $("pay-later").onclick = function () { sendOrder(true); };
+  $("pay").onclick = function () { sendOrder(false); };
+  function sendOrder(later) {
     err("pay-error", "");
     var email = $("email").value.trim();
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err("pay-error", "Проверьте адрес почты."); return; }
     var promo = $("promo").value.trim();
-    var b = $("pay"); b.disabled = true; b.textContent = promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
+    if (later) promo = "";
+    var b = later ? $("pay-later") : $("pay"); b.disabled = true; b.textContent = later ? "⏳ Сохраняем…" : promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
                     project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value,
                     visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo,
-                    pass_from: S.passDone ? "" : (S.passFrom || "") })
+                    pass_from: S.passDone ? "" : (S.passFrom || ""), later: later })
     .then(function (r) {
-      b.disabled = false; summary();
+      b.disabled = false; summary(); $("pay-later").textContent = "📝 Сохранить, оплачу позже";
       if (!r.ok) {
         err("pay-error", r.error || "Не получилось. Попробуйте ещё раз.");
         if (r.busy) fetch(API + "config").then(function (x) { return x.json(); }).then(function (c) { S.busy = c.busy || {}; S.slot = ""; renderCal(); renderSlots(); updVisit(); show("s-visit"); });
@@ -393,7 +422,11 @@
       }
       S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; doneButtons(true);
       $("done-summary").textContent = "🧾 Заказ " + r.order_id + "\n" + picked().map(function (s) { return "• " + s.short + " — " + rub(s.price); }).join("\n") + "\n💰 Итого: " + rub(r.price);
-      if (r.promo) {
+      if (r.saved) {
+        $("done-icon").textContent = "📝"; $("done-title").textContent = "Заказ сохранён";
+        $("done-text").textContent = "Всё вписанное сохранено. Заказ — в «Ваших заказах»: можно вернуться, дописать или поправить («Продолжить») и оплатить, когда будет удобно («Оплатить»). В работу берём после оплаты. Кнопка оплаты пришла и в чат с ботом.";
+        doneButtons(false); S.order = "";
+      } else if (r.promo) {
         $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена — проба";
         $("done-text").textContent = "Промокод: деньги не списывались, заказ пробный, исполнителям ничего не ушло. "
           + "В чат с ботом пришло то же сообщение, что получит клиент после настоящей оплаты.";
@@ -408,8 +441,8 @@
         openLink(S.payUrl); watch();
       }
       show("s-done");
-    }).catch(function () { b.disabled = false; summary(); err("pay-error", "Нет связи с сервером. Попробуйте ещё раз."); });
-  };
+    }).catch(function () { b.disabled = false; summary(); $("pay-later").textContent = "📝 Сохранить, оплачу позже"; err("pay-error", "Нет связи с сервером. Попробуйте ещё раз."); });
+  }
   $("pay-again").onclick = function () { if (S.payUrl) openLink(S.payUrl); };
   // «Вернуться в чат» — точно в чат с ботом «Ввода», а не туда, где Telegram был до приложения (задание KATE 04.12.2026)
   function toBot() {

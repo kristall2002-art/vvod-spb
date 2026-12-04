@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="app.css?v=12">
 </head>
 <body>
 <main id="app">
@@ -113,6 +113,8 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   </div>
   <p class="muted small">Нажимая «Оплатить», вы принимаете <a href="#" id="offer">договор оферты и политику персональных данных</a>.</p>
   <div id="pay-error" class="status err hidden"></div>
+  <button class="ghost wide" id="pay-later" type="button">📝 Сохранить, оплачу позже</button>
+  <p class="muted small">Заказ останется в «Ваших заказах» со всем вписанным — дописать и оплатить можно потом. В работу берём после оплаты.</p>
   <div class="spacer"></div>
   <div class="bottom">
     <button class="ghost" id="pay-back">Назад</button>
@@ -201,7 +203,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
