@@ -22,10 +22,12 @@
   function $(id) { return document.getElementById(id); }
   // порядок по слову Сергея 04.12.2026: сначала данные заказчика (паспорт), потом адрес и проект, потом оплата; услуги — на главном экране
   var STEP_OF = { "s-svc": 0, "s-pass": 1, "s-obj": 2, "s-visit": 3, "s-pay": 4 };
-  function stepsHtml(n) {
-    var second = "Адрес";  // коротко, чтобы все три названия влезали в строку на телефоне
-    var L = needsVisit() ? ["Данные заказчика", second, "Выезд", "Оплата"] : ["Данные заказчика", second, "Оплата"];
-    if (!needsVisit() && n === 4) n = 3;
+  var STEP_NAME = { "s-pass": "Данные заказчика", "s-obj": "Адрес", "s-visit": "Выезд", "s-pay": "Оплата" };
+  function needsPass() { return picked().some(function (s) { return s.code === "paket"; }); }  // паспорт — только для договоров пакета
+  function stepSeq() { return ["s-pass", "s-obj", "s-visit", "s-pay"].filter(function (id) { return id === "s-pass" ? needsPass() : id === "s-visit" ? needsVisit() : true; }); }
+  function stepNo(id) { return stepSeq().indexOf(id) + 1; }
+  function stepsHtml(id) {
+    var L = stepSeq().map(function (x) { return STEP_NAME[x]; }), n = id ? stepNo(id) : 0;
     return L.map(function (x, i) {
       var k = i + 1, cls = k < n ? " done" : k === n ? " cur" : "";  // n = 0 — главный экран: шаги видны, ни один не начат
       return (i ? '<b class="' + (i < n ? "done" : "") + '"></b>' : "") + '<div class="sp' + cls + '"><i>' + (k < n ? "✓" : k) + '</i><span>' + x + '</span></div>';
@@ -34,7 +36,7 @@
   function show(id) {
     Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
     var sc = $(id); sc.classList.remove("hidden"); window.scrollTo(0, 0);
-    var st = sc.querySelector(".steps"); if (st && STEP_OF[id] !== undefined && !(id === "s-pass" && PASS.after)) { st.innerHTML = stepsHtml(STEP_OF[id]); st.classList.toggle("many", needsVisit()); st.classList.remove("hidden"); }
+    var st = sc.querySelector(".steps"); if (st && STEP_OF[id] !== undefined && !(id === "s-pass" && PASS.after)) { st.innerHTML = stepsHtml(id === "s-svc" ? "" : id); st.classList.toggle("many", stepSeq().length > 3); st.classList.remove("hidden"); }
     else if (st) st.classList.add("hidden");
     var lt = leadText(id), ld = sc.querySelector(".lead");
     if (lt) {
@@ -44,9 +46,9 @@
   }
   // сверху каждого экрана — какой это шаг из скольких и что делаем (задание KATE 04.12.2026)
   function leadText(id) {
-    var m = needsVisit() ? 4 : 3, n = STEP_OF[id];
-    if (n === 4 && m === 3) n = 3;
-    if (id === "s-svc") return "Отметьте, что заказать, и нажмите «Начать оформление». Дальше " + m + " шага: данные заказчика, адрес и проект, " + (needsVisit() ? "день выезда, " : "") + "оплата.";
+    var seq = stepSeq(), m = seq.length, n = stepNo(id);
+    if (id === "s-svc") return "Отметьте, что заказать, и нажмите «Начать оформление». Дальше " + m + " " + (m > 4 ? "шагов" : "шага") + ": "
+      + seq.map(function (x) { return STEP_NAME[x].toLowerCase(); }).join(", ") + ". Оплатить можно и потом — заказ сохранится.";
     if (id === "s-pass" && PASS.after) return "<b>Паспортные данные заказчика</b> — нужны для договоров по оплаченному заказу.";
     var what = { "s-pass": "данные заказчика из паспорта — для договоров. Обязательна только фамилия, остальное как получится.",
                  "s-obj": "телефон для связи, адрес квартиры и данные проекта. Кроме телефона, всё по желанию — вписанное запоминаем.",
@@ -98,7 +100,7 @@
     S.order = o.id; S.passDone = !!o.pass_given; S.passFrom = "";
     if (e.services && e.services.length) { S.picked = e.services.slice(); renderSvc(); updSvc(); }
     Object.keys(DRAFT).forEach(function (k) { if (e[k] !== undefined) $(DRAFT[k]).value = e[k]; });
-    periodShow(); passStep();
+    periodShow(); if (needsPass()) passStep(); else goObj();
   }
   function payOrder(o, btn) {  // «Оплатить» прямо из «Ваших заказов»
     btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
@@ -273,16 +275,17 @@
       l.querySelector("b").textContent = (i + 1) + ". " + s.title;
       l.querySelector("small").textContent = s.about + (s.visit ? " Нужен выезд кадастрового инженера." : "");
       if (s.includes) {  // «Что входит в пакет» — раскрывается по нажатию (слово Сергея 03.12.2026)
-        var t = document.createElement("a"); t.className = "write inc-btn"; t.href = "#"; t.textContent = "Что входит в пакет ▾";
+        var cnt = s.includes.reduce(function (a, g) { return a + g[1].length; }, 0), lbl = "📄 Что входит в пакет — " + cnt + " документ" + (cnt % 10 === 1 && cnt % 100 !== 11 ? "" : cnt % 10 >= 2 && cnt % 10 <= 4 && (cnt % 100 < 12 || cnt % 100 > 14) ? "а" : "ов") + " ▾";
+        var t = document.createElement("a"); t.className = "inc-btn"; t.href = "#"; t.textContent = lbl;
         var box = document.createElement("div"); box.className = "inc hidden";
         s.includes.forEach(function (g) {
           var h = document.createElement("b"); h.textContent = g[0]; box.appendChild(h);
           var ul = document.createElement("ol"); g[1].forEach(function (x) { var li = document.createElement("li"); li.textContent = x; ul.appendChild(li); }); box.appendChild(ul);
         });
         if (s.includes_note) { var n = document.createElement("p"); n.textContent = s.includes_note; box.appendChild(n); }
-        t.onclick = function (e) { e.preventDefault(); e.stopPropagation(); var open = box.classList.toggle("hidden"); t.textContent = open ? "Что входит в пакет ▾" : "Свернуть ▴"; };
+        t.onclick = function (e) { e.preventDefault(); e.stopPropagation(); var open = box.classList.toggle("hidden"); t.textContent = open ? lbl : "Свернуть ▴"; };
         box.onclick = function (e) { e.preventDefault(); e.stopPropagation(); };
-        var col = l.querySelector(".row > div"); col.appendChild(t); col.appendChild(box);
+        var col = l.querySelector(".row > div"), sm = col.querySelector("small"); col.insertBefore(t, sm); col.insertBefore(box, sm);  // сразу под названием (Сергей 04.12.2026: «так и не видел»)
       }
       if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → кнопка в чат с ботом
         var w = document.createElement("a"); w.className = "write"; w.textContent = "Написать"; w.href = "#";
@@ -303,11 +306,13 @@
   function updSvc() {
     var b = $("to-obj"), n = S.picked.length;
     $("svc-list").classList.toggle("need", !n);
-    var st = $("s-svc").querySelector(".steps"); if (st) { st.innerHTML = stepsHtml(0); st.classList.toggle("many", needsVisit()); }
+    var st = $("s-svc").querySelector(".steps"); if (st) { st.innerHTML = stepsHtml(""); st.classList.toggle("many", stepSeq().length > 3); }
     var ld = $("s-svc").querySelector(".lead"); if (ld) ld.innerHTML = leadText("s-svc");  // шагов 3 или 4 — смотря нужен ли выезд
     b.disabled = !n; b.textContent = n ? "Начать оформление" : "Отметьте услугу";
   }
-  $("to-obj").onclick = function () { passStep(); };
+  // «Начать оформление» — всегда новый заказ (Сергей 04.12.2026: у клиента может быть несколько заказов и адресов); брошенный до
+  // сохранения черновик продолжаем. Сохранённые и неоплаченные — в «Ваших заказах», кнопка «Продолжить».
+  $("to-obj").onclick = function () { S.order = S.draftOrder || ""; S.passDone = !!S.draftPass; if (needsPass()) passStep(); else goObj(); };
   function goObj() {
     $("proj-box").classList.toggle("hidden", !needsProject());
     $("obj-h").textContent = needsProject() ? "Адрес и проект" : "Адрес";
@@ -397,7 +402,7 @@
   function payLabel() { $("pay").textContent = $("promo").value.trim() ? "Оплатить промокодом" : "Оплатить " + rub(total()); }
   $("promo").oninput = function () { err("pay-error", ""); payLabel(); };
   $("pay-back").onclick = function () { show(needsVisit() ? "s-visit" : "s-obj"); };
-  $("obj-back").onclick = function () { saveDraft(); passStep(); };
+  $("obj-back").onclick = function () { saveDraft(); if (needsPass()) passStep(); else show("s-svc"); };
   $("offer").onclick = function (e) { e.preventDefault(); openLink(S.offer); };
   $("pay-later").onclick = function () { sendOrder(true); };
   $("pay").onclick = function () { sendOrder(false); };
@@ -425,7 +430,7 @@
       if (r.saved) {
         $("done-icon").textContent = "📝"; $("done-title").textContent = "Заказ сохранён";
         $("done-text").textContent = "Всё вписанное сохранено. Заказ — в «Ваших заказах»: можно вернуться, дописать или поправить («Продолжить») и оплатить, когда будет удобно («Оплатить»). В работу берём после оплаты. Кнопка оплаты пришла и в чат с ботом.";
-        doneButtons(false); S.order = "";
+        doneButtons(false); S.order = r.order_id; orderClosed(); loadMy();
       } else if (r.promo) {
         $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена — проба";
         $("done-text").textContent = "Промокод: деньги не списывались, заказ пробный, исполнителям ничего не ушло. "
@@ -455,8 +460,8 @@
   function doneButtons(pay) { $("pay-again").classList.toggle("hidden", !pay || !S.payUrl); $("pay-card").classList.toggle("hidden", !pay || !S.cardUrl); }
   Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) { b.onclick = function () { show(b.getAttribute("data-back")); }; });
 
-  function orderClosed() {  // заказ оплачен: следующий — новый, паспорт можно взять из этого
-    S.passPrev = S.passDone ? S.order : (S.passFrom || S.passPrev || ""); S.passFrom = ""; S.order = ""; S.passDone = false;
+  function orderClosed() {  // заказ оплачен или сохранён: следующий — новый, паспорт можно взять из этого
+    S.passPrev = S.passDone ? S.order : (S.passFrom || S.passPrev || ""); S.passFrom = ""; S.order = ""; S.passDone = false; S.draftOrder = ""; S.draftPass = false;
   }
   var timer = null;
   function watch() {
@@ -641,8 +646,8 @@
                 post("whoami", {}).then(function (r) {
                   if (r.phone) { S.phone = r.phone; renderPhone(); } if (r.tester) $("promo-box").classList.remove("hidden");
                   fillDraft(r.draft);
-                  if (r.cur && !S.order) { S.order = r.cur.id; S.passDone = !!r.cur.passport; }
-                  if (r.pass_prev && !S.passDone) S.passPrev = r.pass_prev;  // начатый заказ: паспорт по нему не просим заново
+                  if (r.cur) { S.draftOrder = r.cur.id; S.draftPass = !!r.cur.passport; }  // брошенный до сохранения черновик: продолжаем его
+                  if (r.pass_prev && !S.passDone) S.passPrev = r.pass_prev;
                 }).catch(function () {}); }
     var sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || Q.get("tgWebAppStartParam") || Q.get("startapp") || "";
     if (/^o-V-\d{6}-\d{2,3}$/.test(sp)) {  // вернулся со страницы оплаты (back.html): сразу к заказу
