@@ -322,7 +322,7 @@
       }).then(function () {
         inp.value = ""; st.className = "status ok";
         st.textContent = "✅ Загружено: " + PH[kind] + ". Сами прочитаем, вписывать не нужно." + (kind === "pass" ? " Нажмите «Отправить»." : "");
-        $("ph-" + kind + "-dt").textContent = "➕ Добавить ещё";
+        var dt = $("ph-" + kind + "-dt"); if (!dt.dataset.t) dt.dataset.t = dt.textContent; dt.textContent = "➕ Добавить ещё";
         if (PH_MARK[kind]) {
           if (kind === "egrn") $("addr").value = PH_MARK.egrn;
           else { $("project_code").value = PH_MARK.title; if (!$("addr").value.trim()) $("addr").value = PH_MARK.title; }
@@ -484,7 +484,16 @@
   }
   // «Начать оформление» — всегда новый заказ (Сергей 04.12.2026: у клиента может быть несколько заказов и адресов); брошенный до
   // сохранения черновик продолжаем. Сохранённые и неоплаченные — в «Ваших заказах», кнопка «Продолжить».
-  $("to-obj").onclick = function () { S.order = S.draftOrder || ""; S.passDone = !!S.draftPass; if (needsPass()) passStep(); else goObj(); };
+  $("to-obj").onclick = function () {
+    S.order = S.draftOrder || ""; S.passDone = !!S.draftPass;
+    if (!S.order) {  // новый заказ: фото согласованного листа было к прошлому заказу — пометку «по листу» не переносим
+      if ($("project_code").value === PH_MARK.title) $("project_code").value = "";
+      if ($("addr").value === PH_MARK.title) $("addr").value = "";
+      PH.title = 0; PH.pass = 0; $("ph-title-on").checked = false; $("ph-pass-on").checked = false; phPaint("title"); phPaint("pass");
+      ["title", "pass"].forEach(function (k) { $("ph-" + k + "-st").classList.add("hidden"); var dt = $("ph-" + k + "-dt"); if (dt.dataset.t) dt.textContent = dt.dataset.t; });
+    }
+    if (needsPass()) passStep(); else goObj();
+  };
   function goObj() {
     $("proj-box").classList.toggle("hidden", !needsProject());
     $("obj-h").textContent = needsProject() ? "Адрес и проект" : "Адрес";
