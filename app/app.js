@@ -132,23 +132,53 @@
   }
   // --- паспорт заказчика: реквизиты уходят прямо на reg.ru (Россия), наш сервер даёт только ключ формы (слово Сергея 03.12.2026) ---
   var PASS = { order: "", after: false };
-  function openPass(oid) { PASS.order = oid; PASS.after = true; $("pass-order").textContent = "Заказ " + oid; $("pass-have").classList.add("hidden"); $("pass-skip").classList.add("hidden"); err("pass-error", ""); show("s-pass"); }
-  function passStep() {  // шаг 1: на черновик заказа; если паспорт по нему уже получен — сказать и не просить заново
+  function openPass(oid) { PASS.order = oid; PASS.after = true; $("pass-order").textContent = "Заказ " + oid; S.cust = "new"; renderCust(); $("pass-skip").classList.add("hidden"); err("pass-error", ""); show("s-pass"); }
+  function passStep() {  // шаг 1: выбор сохранённого заказчика по фамилии или «Другой заказчик» с формой (задание KATE 04.12.2026)
     PASS.after = false; PASS.order = S.order; $("pass-order").textContent = ""; $("pass-skip").classList.remove("hidden");
-    var have = S.passDone || !!S.passPrev;
-    $("pass-have-t").textContent = S.passDone ? "✅ Паспортные данные по этому заказу уже получены — вписывать заново не нужно."
-      : "✅ Паспортные данные вы уже вписывали (заказ " + S.passPrev + "). Если заказчик тот же — вписывать заново не нужно.";
-    $("pass-have").classList.toggle("hidden", !have); err("pass-error", ""); show("s-pass");
+    var ids = custIds();
+    if (!S.cust || (S.cust !== "new" && ids.indexOf(S.cust) < 0)) S.cust = ids.length ? ids[0] : "new";
+    renderCust(); err("pass-error", ""); show("s-pass");
+  }
+  function custIds() {  // по этому заказу паспорт уже получен — он первый в списке; дальше заказчики прошлых заказов
+    var ids = (S.customers || []).slice();
+    if (S.passDone && S.order && ids.indexOf(S.order) < 0) ids.unshift(S.order);
+    return PASS.after ? [] : ids;
+  }
+  function custName(id) { return (S.labels && S.labels[id]) || "заказчик"; }
+  function renderCust() {
+    var box = $("cust-box"), ids = custIds(); box.innerHTML = "";
+    box.classList.toggle("hidden", !ids.length);
+    ids.concat(["new"]).forEach(function (id) {
+      var l = document.createElement("label"); l.className = "svc cust" + (S.cust === id ? " on" : "");
+      l.innerHTML = "<b></b><small></small>";
+      l.querySelector("b").textContent = id === "new" ? "Другой заказчик" : "Заказчик тот же: " + custName(id);
+      l.querySelector("small").textContent = id === "new" ? "вписать данные из паспорта" : (id === S.order ? "данные по этому заказу уже получены" : "данные из заказа " + id + " — вписывать не нужно");
+      l.onclick = function (e) { e.preventDefault(); S.cust = id; renderCust(); err("pass-error", ""); };
+      box.appendChild(l);
+    });
+    var form = S.cust === "new" || !ids.length;
+    $("pass-form").classList.toggle("hidden", !form);
+    $("pass-intro").classList.toggle("hidden", !form);
+    $("pass-send").textContent = form ? "Отправить" : "Дальше";
+  }
+  function loadLabels(url) {
+    if (!url) return;
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.labels) { S.labels = d.labels; if (!$("s-pass").classList.contains("hidden")) renderCust(); }
+    }).catch(function () {});
   }
   $("pass-skip").onclick = function () { goObj(); };
-  $("pass-next").onclick = function () { if (!S.passDone && S.passPrev) S.passFrom = S.passPrev; goObj(); };
   $("p-consent").onclick = function (e) { e.preventDefault(); openLink(SITE + "soglasie.html"); };
+  function shortFio(f) { var w = f.trim().split(/\s+/); return w[0] + w.slice(1, 3).map(function (x) { return " " + x.charAt(0).toUpperCase() + "."; }).join(""); }
   // «что впишут, то впишут» (слово Сергея 04.12.2026): обязательны только ФИО в любом виде и согласие, остальное — как ввели
   var NET_ERR = "Нет связи с сервером. Проверьте интернет и нажмите «Отправить» ещё раз — вписанное не пропадёт.";
   function isNet(e) { return !e || e.name === "TypeError" || /fetch|network|load failed/i.test(e.message || ""); }
   function retry(fn, n) { return fn().catch(function (e) { if (n > 0 && isNet(e)) return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return retry(fn, n - 1); }); throw e; }); }
   $("pass-send").onclick = function () {
     err("pass-error", "");
+    if (!PASS.after && S.cust && S.cust !== "new" && custIds().length) {  // выбран сохранённый заказчик — ничего не вписываем
+      S.passFrom = S.cust === S.order && S.passDone ? "" : S.cust; goObj(); return;
+    }
     var v = { fio: $("p-fio").value.trim(), birth_date: $("p-birth").value, birth_place: $("p-bplace").value.trim(), ser: $("p-ser").value.trim(),
               num: $("p-num").value.trim(), issued_date: $("p-idate").value, issued_by: $("p-iby").value.trim(), code: $("p-code").value.trim(),
               reg_addr: $("p-reg").value.trim(), consent: $("p-ok").checked };
@@ -166,7 +196,11 @@
       if (!r.ok) { err("pass-error", r.error || "Не получилось. Нажмите «Отправить» ещё раз."); return; }
       ["p-fio", "p-birth", "p-bplace", "p-ser", "p-num", "p-idate", "p-iby", "p-code", "p-reg"].forEach(function (id) { $(id).value = ""; });
       $("p-ok").checked = false;
-      if (!PASS.after) { S.passDone = true; S.passFrom = ""; S.passPrev = ""; goObj(); return; }  // шаг 1 пройден — сразу шаг 2
+      if (!PASS.after) {
+        S.passDone = true; S.passFrom = "";
+        if (S.order) { S.customers = [S.order].concat((S.customers || []).filter(function (x) { return x !== S.order; })); S.labels = S.labels || {}; S.labels[S.order] = shortFio(v.fio); S.cust = S.order; }
+        goObj(); return;
+      }  // шаг 1 пройден — сразу шаг 2
       $("done-icon").textContent = "✅"; $("done-title").textContent = "Паспортные данные получены";
       $("done-text").textContent = "Спасибо! Подставим их в договоры по заказу " + PASS.order + ". В чат с ботом их писать не нужно.";
       $("done-summary").textContent = ""; doneButtons(false); show("s-done");
@@ -418,7 +452,7 @@
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
                     project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value,
                     visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo,
-                    pass_from: S.passDone ? "" : (S.passFrom || ""), later: later })
+                    pass_from: S.passFrom || "", later: later })
     .then(function (r) {
       b.disabled = false; summary(); $("pay-later").textContent = "📝 Сохранить, оплачу позже";
       if (!r.ok) {
@@ -462,7 +496,7 @@
   Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) { b.onclick = function () { show(b.getAttribute("data-back")); }; });
 
   function orderClosed() {  // заказ оплачен или сохранён: следующий — новый, паспорт можно взять из этого
-    S.passPrev = S.passDone ? S.order : (S.passFrom || S.passPrev || ""); S.passFrom = ""; S.order = ""; S.passDone = false; S.draftOrder = ""; S.draftPass = false;
+    S.cust = S.passFrom || (S.passDone ? S.order : S.cust); S.passFrom = ""; S.order = ""; S.passDone = false; S.draftOrder = ""; S.draftPass = false;
   }
   var timer = null;
   function watch() {
@@ -648,7 +682,7 @@
                   if (r.phone) { S.phone = r.phone; renderPhone(); } if (r.tester) $("promo-box").classList.remove("hidden");
                   fillDraft(r.draft);
                   if (r.cur) { S.draftOrder = r.cur.id; S.draftPass = !!r.cur.passport; }  // брошенный до сохранения черновик: продолжаем его
-                  if (r.pass_prev && !S.passDone) S.passPrev = r.pass_prev;
+                  S.customers = r.customers || []; loadLabels(r.labels_url);
                 }).catch(function () {}); }
     var sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || Q.get("tgWebAppStartParam") || Q.get("startapp") || "";
     if (/^o-V-\d{6}-\d{2,3}$/.test(sp)) {  // вернулся со страницы оплаты (back.html): сразу к заказу

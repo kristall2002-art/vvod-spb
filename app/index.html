@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=13">
+<link rel="stylesheet" href="app.css?v=14">
 </head>
 <body>
 <main id="app">
@@ -142,10 +142,9 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="steps"></div>
   <h2>Данные заказчика</h2>
   <p class="muted" id="pass-order"></p>
-  <div id="pass-have" class="pbox hidden"><p id="pass-have-t"></p>
-    <button class="main" id="pass-next" type="button">Дальше — адрес и проект</button>
-    <p class="muted small">Другой заказчик или данные поменялись — впишите их ниже и нажмите «Отправить».</p></div>
-  <p class="muted small">Нужны для договоров с подрядчиком и технадзором. Впишите как в паспорте. Данные уходят прямо на компьютер в России, минуя мессенджер, и хранятся до 40 дней — пока готовим и передаём документы. Фото паспорта не нужно.</p>
+  <p class="muted small" id="pass-intro">Впишите данные для договора с подрядчиком и технадзором.</p>
+  <div id="cust-box" class="list hidden"></div>
+  <div id="pass-form">
   <label class="lbl">Фамилия, имя, отчество</label>
   <input type="text" id="p-fio" class="field" placeholder="Иванова Мария Петровна" autocomplete="name">
   <div class="two"><div><label class="lbl">Дата рождения</label><input type="date" id="p-birth" class="field"></div>
@@ -158,7 +157,8 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <input type="text" id="p-iby" class="field" placeholder="ГУ МВД России по г. Санкт-Петербургу и Ленинградской области">
   <label class="lbl">Адрес регистрации</label>
   <input type="text" id="p-reg" class="field" placeholder="г. Санкт-Петербург, ул. Садовая, д. 1, кв. 2">
-  <label class="agree"><input type="checkbox" id="p-ok"> <span>Даю <a href="#" id="p-consent">согласие на обработку персональных данных</a> для подготовки договоров по заказу</span></label>
+  <label class="agree quiet"><input type="checkbox" id="p-ok"> <span>Согласен на <a href="#" id="p-consent">обработку персональных данных</a></span></label>
+  </div>
   <div id="pass-error" class="status err hidden"></div>
   <button class="link" id="pass-skip" type="button">Впишу позже — после оплаты</button>
   <div class="spacer"></div>
@@ -203,7 +203,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
