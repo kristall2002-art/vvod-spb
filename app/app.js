@@ -142,13 +142,22 @@
     Object.keys(DRAFT).forEach(function (k) { if (e[k] !== undefined) $(DRAFT[k]).value = e[k]; });
     periodShow(); if (needsPass()) passStep(); else goObj();
   }
-  function getReceipt(o, btn) {
-    btn.disabled = true; btn.textContent = "⏳ Готовим чек…";
+  function getReceipt(o, btn) {  // копия чека — прямо здесь, картинкой, и «Скачать PDF» (слово Сергея 07.12.2026)
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Готовим чек…"; }
     post("receipt", { order_id: o.id }).then(function (r) {
-      btn.disabled = false; btn.textContent = "🧾 Получить копию чека";
-      alert(r.ok ? "Копию чека отправили в чат с ботом." : (r.error || "Не получилось. Попробуйте ещё раз."));
-    }).catch(function () { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; alert("Нет связи с сервером. Попробуйте ещё раз."); });
+      if (btn) { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; }
+      if (!r.ok) { alert(r.error || "Не получилось. Попробуйте ещё раз."); return; }
+      $("chek-title").textContent = "Кассовый чек";
+      $("chek-hint").textContent = r.caption || "";
+      $("chek-img").src = r.png ? "data:image/png;base64," + r.png : "";
+      $("chek-dl").onclick = function () {
+        try { if (TG && TG.downloadFile) { TG.downloadFile({ url: r.pdf_url, file_name: r.file_name }); return; } } catch (e) {}
+        openLink(r.pdf_url);
+      };
+      $("chek-sheet").classList.remove("hidden"); ev("click", "Копия чека " + o.id);
+    }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; } alert("Нет связи с сервером. Попробуйте ещё раз."); });
   }
+  $("chek-close").onclick = function () { $("chek-sheet").classList.add("hidden"); };
   function payOrder(o, btn) {  // «Оплатить» прямо из «Ваших заказов»
     btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
     post("pay", { order_id: o.id }).then(function (r) {
@@ -860,6 +869,8 @@
       if (!r.ok) return; renderMy(r.orders);
       var want = first && Q.get("pasport");  // кнопка «Вписать паспортные данные» под «Оплата получена» — сразу на форму
       if (want && r.orders.some(function (o) { return o.id === want && o.passport === "need"; })) openPass(want);
+      var ch = first && Q.get("chek");  // кнопка «Получить копию чека» в боте — сразу чек этого заказа
+      if (ch && r.orders.some(function (o) { return o.id === ch && o.receipt; })) getReceipt({ id: ch }, null);
     }).catch(function () {});
   }
   // --- старт ---

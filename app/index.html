@@ -240,6 +240,14 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="bottom"><button class="main" id="ws-done" disabled>Выберите начало работ</button></div>
 </div>
 
+<!-- копия кассового чека прямо в приложении (слово Сергея 07.12.2026) -->
+<div id="chek-sheet" class="wsheet hidden" role="dialog" aria-label="Копия чека">
+  <div class="top"><button type="button" id="chek-close">Закрыть</button><b id="chek-title">Копия чека</b><span style="width:56px"></span></div>
+  <div class="hint" id="chek-hint"></div>
+  <div class="scroll" style="padding:0 16px"><img id="chek-img" alt="Кассовый чек" style="width:100%;height:auto;border:1px solid #e3e7ef;border-radius:8px;background:#fff"></div>
+  <div class="bottom"><button class="main" id="chek-dl">📥 Скачать PDF</button></div>
+</div>
+
 <section id="s-cab" class="screen hidden">
   <h1 class="cab-h">Кабинет</h1>
   <div class="tabs" id="cab-tabs"><button data-t="orders" class="on">Заказы <i id="n-orders"></i></button><button data-t="week">Выезды</button></div>
@@ -249,7 +257,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
