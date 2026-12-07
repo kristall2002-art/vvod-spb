@@ -611,9 +611,13 @@
   $("pay").onclick = function () { sendOrder(false); };
   function sendOrder(later) {
     err("pay-error", "");
-    var email = "";  // почту не спрашиваем: чек — на почту магазина (Сергей 03.12 и 04.12.2026)
+    var email = $("email").value.trim();  // почта обязательна: на неё придёт кассовый чек (Сергей 07.12.2026)
     var promo = $("promo").value.trim();
     if (later) promo = "";
+    if (!promo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      err("pay-error", email ? "Проверьте адрес почты — на него придёт кассовый чек." : "Впишите почту — на неё придёт кассовый чек об оплате.");
+      $("email").focus(); return;
+    }
     var b = later ? $("pay-later") : $("pay"); b.disabled = true; b.textContent = later ? "⏳ Сохраняем…" : promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
@@ -816,6 +820,7 @@
     Object.keys(DRAFT).forEach(function (k) { var el = $(DRAFT[k]); if (d[k] && !el.value) el.value = d[k]; });
     periodShow();
   }
+  $("email").addEventListener("input", function () { err("pay-error", ""); });
   ["addr", "project_code", "project_org", "email"].forEach(function (id) {
     $(id).addEventListener("input", function () { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 1200); });
   });

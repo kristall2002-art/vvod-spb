@@ -139,7 +139,9 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="steps"></div>
   <h2>Проверьте и оплатите</h2>
   <div class="summary cart" id="summary"></div>
-  <input type="hidden" id="email"><!-- почту не спрашиваем: связь в Telegram или MAX, чек — на почту магазина (Сергей 04.12.2026) -->
+  <!-- почта обязательна: на неё ЮKassa шлёт кассовый чек (Сергей 07.12.2026) -->
+  <label class="lbl" for="email">Почта для чека <span class="muted small">— пришлём на неё кассовый чек об оплате</span></label>
+  <input type="email" id="email" class="field" placeholder="name@mail.ru" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
   <div id="promo-box" class="hidden">
     <label class="lbl">Промокод <span class="muted small">— для пробного заказа, без денег</span></label>
     <input type="text" id="promo" class="field" placeholder="VVOD-0000" autocomplete="off" autocapitalize="characters">
@@ -249,7 +251,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 <script src="admin.js?v=4"></script>
 </body>
 </html>
