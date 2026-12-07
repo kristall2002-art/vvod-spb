@@ -870,7 +870,7 @@
       var want = first && Q.get("pasport");  // кнопка «Вписать паспортные данные» под «Оплата получена» — сразу на форму
       if (want && r.orders.some(function (o) { return o.id === want && o.passport === "need"; })) openPass(want);
       var ch = first && Q.get("chek");  // кнопка «Получить копию чека» в боте — сразу чек этого заказа
-      if (ch && r.orders.some(function (o) { return o.id === ch && o.receipt; })) getReceipt({ id: ch }, null);
+      if (ch) getReceipt({ id: ch }, null);  // чужой или неоплаченный заказ сервер не отдаст
     }).catch(function () {});
   }
   // --- старт ---
