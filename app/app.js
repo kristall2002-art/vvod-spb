@@ -117,6 +117,12 @@
       }
       if (o.delivery) { var dl = document.createElement("small"); dl.className = "dl"; dl.textContent = "📦 Доставка: " + o.delivery; d.appendChild(dl); }
       if (o.passport === "done" || (o.pass_given && o.can_pay)) { var pd = document.createElement("small"); pd.className = "dl"; pd.textContent = "📝 Паспортные данные получены"; d.appendChild(pd); }
+      if (o.receipt) {  // копия кассового чека — бот пришлёт файл в чат (слово Сергея 07.12.2026)
+        var rr = document.createElement("div"); rr.className = "myact";
+        rr.innerHTML = '<button type="button" class="ghost">🧾 Получить копию чека</button>';
+        rr.firstChild.onclick = function () { getReceipt(o, rr.firstChild); };
+        d.appendChild(rr);
+      }
       if (o.can_pay) {  // неоплаченный заказ висит здесь: дописать и оплатить, когда удобно (слово Сергея 04.12.2026)
         var row = document.createElement("div"); row.className = "myact";
         row.innerHTML = '<button type="button" class="ghost">✏️ Продолжить</button><button type="button" class="main pay">💳 Оплатить</button>';
@@ -135,6 +141,13 @@
     if (e.services && e.services.length) { S.picked = e.services.slice(); renderSvc(); updSvc(); }
     Object.keys(DRAFT).forEach(function (k) { if (e[k] !== undefined) $(DRAFT[k]).value = e[k]; });
     periodShow(); if (needsPass()) passStep(); else goObj();
+  }
+  function getReceipt(o, btn) {
+    btn.disabled = true; btn.textContent = "⏳ Готовим чек…";
+    post("receipt", { order_id: o.id }).then(function (r) {
+      btn.disabled = false; btn.textContent = "🧾 Получить копию чека";
+      alert(r.ok ? "Копию чека отправили в чат с ботом." : (r.error || "Не получилось. Попробуйте ещё раз."));
+    }).catch(function () { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; alert("Нет связи с сервером. Попробуйте ещё раз."); });
   }
   function payOrder(o, btn) {  // «Оплатить» прямо из «Ваших заказов»
     btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
@@ -611,13 +624,9 @@
   $("pay").onclick = function () { sendOrder(false); };
   function sendOrder(later) {
     err("pay-error", "");
-    var email = $("email").value.trim();  // почта обязательна: на неё придёт кассовый чек (Сергей 07.12.2026)
+    var email = "";  // почту не спрашиваем: чек — на почту магазина (Сергей 03.12 и 04.12.2026)
     var promo = $("promo").value.trim();
     if (later) promo = "";
-    if (!promo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      err("pay-error", email ? "Проверьте адрес почты — на него придёт кассовый чек." : "Впишите почту — на неё придёт кассовый чек об оплате.");
-      $("email").focus(); return;
-    }
     var b = later ? $("pay-later") : $("pay"); b.disabled = true; b.textContent = later ? "⏳ Сохраняем…" : promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
@@ -820,7 +829,6 @@
     Object.keys(DRAFT).forEach(function (k) { var el = $(DRAFT[k]); if (d[k] && !el.value) el.value = d[k]; });
     periodShow();
   }
-  $("email").addEventListener("input", function () { err("pay-error", ""); });
   ["addr", "project_code", "project_org", "email"].forEach(function (id) {
     $(id).addEventListener("input", function () { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 1200); });
   });
