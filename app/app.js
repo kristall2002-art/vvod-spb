@@ -116,6 +116,17 @@
         d.appendChild(pr);
       }
       if (o.delivery) { var dl = document.createElement("small"); dl.className = "dl"; dl.textContent = "📦 Доставка: " + o.delivery; d.appendChild(dl); }
+      if (o.dlv_stage === "shipped" || o.dlv_stage === "delivered") {  // передан в доставку: трек и «Отследить» (задание KATE 09.12.2026)
+        var sh = document.createElement("small"); sh.className = "dl";
+        sh.textContent = (o.dlv_stage === "shipped" ? "🚚 В пути" : "✅ Вручено") + (o.track && o.track.indexOf("http") !== 0 ? " · трек " + o.track : "");
+        d.appendChild(sh);
+        if (o.track_url && o.dlv_stage === "shipped") {
+          var tr = document.createElement("div"); tr.className = "myact";
+          tr.innerHTML = '<button type="button" class="ghost">📍 Отследить посылку</button>';
+          tr.firstChild.onclick = function () { openLink(o.track_url); };
+          d.appendChild(tr);
+        }
+      }
       if (o.passport === "done" || (o.pass_given && o.can_pay)) { var pd = document.createElement("small"); pd.className = "dl"; pd.textContent = "📝 Паспортные данные получены"; d.appendChild(pd); }
       if (o.receipt) {  // копия кассового чека — бот пришлёт файл в чат (слово Сергея 07.12.2026)
         var rr = document.createElement("div"); rr.className = "myact";
@@ -378,17 +389,19 @@
   Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.onchange = dlvPaint; });
   function openDlv(o) {
     DLV.order = o.id; $("dlv-order").textContent = "Заказ " + o.id; err("dlv-error", "");
+    if (!$("dlv-phone").value) $("dlv-phone").value = o.dlv_phone || "";
     var m = o.delivery_method || "ozon";
     Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.checked = r.value === m; });
     dlvPaint(); show("s-dlv");
   }
   $("dlv-send").onclick = function () {
     err("dlv-error", "");
-    var m = dlvMethod(), a = $("dlv-addr").value.trim();
+    var m = dlvMethod(), a = $("dlv-addr").value.trim(), ph = $("dlv-phone").value.trim();
     if (!m) { err("dlv-error", "Выберите способ доставки."); return; }
     if (a.length < 5) { err("dlv-error", "Напишите адрес доставки."); return; }
+    if (ph.replace(/\D/g, "").length < 6) { err("dlv-error", "Напишите телефон получателя — для курьера и кода получения."); return; }
     var b = $("dlv-send"); b.disabled = true; b.textContent = "⏳ Сохраняем…";
-    post("delivery", { order_id: DLV.order, method: m, address: a }).then(function (r) {
+    post("delivery", { order_id: DLV.order, method: m, address: a, phone: ph }).then(function (r) {
       b.disabled = false; b.textContent = "Сохранить";
       if (!r.ok) { err("dlv-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
       $("dlv-addr").value = "";
