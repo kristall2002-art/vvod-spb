@@ -198,3 +198,18 @@ button.wide{width:100%;margin:6px 0 2px;padding:13px}
 .blk .agree{margin-top:6px}
 .blk.pbox{padding-top:12px}
 .hero .fast{display:inline-block;margin:0 0 10px;padding:4px 10px;border-radius:999px;background:var(--okbg);color:var(--ok);font-weight:600;font-size:.9rem}
+
+/* кабинет на узком телефоне и с крупным шрифтом (снимок Сергея 09.12.2026): карточка не шире экрана; кнопки в окошке действия — как остальные */
+#s-cab,#t-orders,#t-orders .card{min-width:0;max-width:100%}
+#t-orders .card .top>.name{min-width:0;overflow-wrap:anywhere}
+#t-orders .card .sub{overflow-wrap:anywhere;word-break:break-word}
+.reply .row button{flex:1 1 auto;padding:10px 12px;border:0;border-radius:10px;background:var(--chip);color:var(--blue);font-size:0.875rem;font-weight:600;cursor:pointer}
+.reply .row button.pri{background:var(--btn);color:#fff}
+.reply select{min-width:0}
+/* сообщения в приложении (указание Сергея 09.12.2026) */
+.msgs{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+.msg{max-width:86%;padding:9px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.out{align-self:flex-end;background:var(--chip)}
+.msg.in{align-self:flex-start}
+.msg small{display:block;margin-top:3px;color:var(--mute);font-size:0.75rem}
+#msg-text{width:100%;min-height:76px;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--ink)}

@@ -96,11 +96,7 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { ev("hide"); evFlush(); } else ev("show"); });
   window.addEventListener("pagehide", evFlush);
   function openLink(url) { try { if (TG) { TG.openLink(url); return; } if (MX) { MX.openLink(url); return; } } catch (e) {} window.open(url, "_blank"); }
-  function writeUs() {
-    var link = "https://t.me/" + (S.bot || "vvod_spb_bot");
-    try { if (TG) { TG.openTelegramLink(link); TG.close(); return; } if (MX) { MX.openMaxLink(MAX_BOT); MX.close(); return; } } catch (e) {}
-    window.open(link, "_blank");
-  }
+  function writeUs() { openMsgs(""); }  // вопросы — только в приложении (указание Сергея 09.12.2026)
   function renderMy(list) {
     var box = $("my-list"); box.innerHTML = "";
     if (!list || !list.length) { $("my-box").classList.add("hidden"); return; }
@@ -133,6 +129,18 @@
         rr.innerHTML = '<button type="button" class="ghost">🧾 Получить копию чека</button>';
         rr.firstChild.onclick = function () { getReceipt(o, rr.firstChild); };
         d.appendChild(rr);
+      }
+      if (o.delivery_ask || o.dlv_stage === "to_ship") {  // доставка — только здесь (указание Сергея 09.12.2026)
+        var dv = document.createElement("div"); dv.className = "myact";
+        dv.innerHTML = o.delivery_ask ? '<button type="button" class="main pay">📦 Оформить доставку</button>' : '<button type="button" class="ghost">✏️ Изменить доставку</button>';
+        dv.firstChild.onclick = function () { openDlv(o); };
+        d.appendChild(dv);
+      }
+      if (["paid", "scheduled", "done"].indexOf(o.status) >= 0) {
+        var wq = document.createElement("div"); wq.className = "myact";
+        wq.innerHTML = '<button type="button" class="ghost">💬 Написать по заказу</button>';
+        wq.firstChild.onclick = function () { openMsgs(o.id); };
+        d.appendChild(wq);
       }
       if (o.can_pay) {  // неоплаченный заказ висит здесь: дописать и оплатить, когда удобно (слово Сергея 04.12.2026)
         var row = document.createElement("div"); row.className = "myact";
@@ -186,9 +194,10 @@
   var MY = [];
   function renderTodo(list) {
     MY = list || []; var box = $("todo"); box.innerHTML = "";
+    if (UNREAD) todoCard(box, "💬 Новое сообщение от нас", "Открыть сообщения", function () { openMsgs(""); });
     MY.forEach(function (o) {
       if (o.passport === "need") todoCard(box, "📝 Заказ " + o.id + ": для договоров нужны паспортные данные заказчика", "Вписать паспортные данные", function () { openPass(o.id); });
-      if (o.delivery_ask) todoCard(box, "📦 Заказ " + o.id + ": документы готовы. Выберите, как доставить", "Выбрать доставку", function () { openDlv(o); });
+      if (o.delivery_ask) todoCard(box, "📦 Документы " + (o.address ? "по адресу " + o.address + " (заказ " + o.id + ")" : "по заказу " + o.id) + " готовы. Выберите, как доставить", "Выбрать доставку", function () { openDlv(o); });
     });
     box.classList.toggle("hidden", !box.firstChild);
   }
@@ -281,7 +290,7 @@
         goObj(); return;
       }  // шаг 1 пройден — сразу шаг 2
       $("done-icon").textContent = "✅"; $("done-title").textContent = "Паспортные данные получены";
-      $("done-text").textContent = "Спасибо! Подставим их в договоры по заказу " + PASS.order + ". В чат с ботом их писать не нужно.";
+      $("done-text").textContent = "Спасибо! Подставим их в договоры по заказу " + PASS.order + ". Больше ничего делать не нужно.";
       $("done-summary").textContent = ""; doneButtons(false); show("s-done");
       MY.forEach(function (o) { if (o.id === PASS.order) o.passport = "done"; }); renderMy(MY);
     }).catch(function (e) { b.disabled = false; b.textContent = "Отправить"; err("pass-error", e && e.name === "AppError" ? e.message : NET_ERR); });
@@ -388,7 +397,7 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.onchange = dlvPaint; });
   function openDlv(o) {
-    DLV.order = o.id; $("dlv-order").textContent = "Заказ " + o.id; err("dlv-error", "");
+    DLV.order = o.id; $("dlv-order").textContent = (o.address ? o.address + " · " : "") + "заказ " + o.id; err("dlv-error", "");
     if (!$("dlv-phone").value) $("dlv-phone").value = o.dlv_phone || "";
     var m = o.delivery_method || "ozon";
     Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.checked = r.value === m; });
@@ -406,7 +415,7 @@
       if (!r.ok) { err("dlv-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
       $("dlv-addr").value = "";
       $("done-icon").textContent = "📦"; $("done-title").textContent = "Доставку записали";
-      $("done-text").textContent = r.delivery + ". Когда передадим документы в доставку, напишем в чат с ботом.";
+      $("done-text").textContent = r.delivery + ". Когда передадим документы в доставку, трек появится здесь, в «Ваших заказах», а в чат придёт уведомление.";
       $("done-summary").textContent = ""; doneButtons(false); show("s-done");
       MY.forEach(function (o) { if (o.id === DLV.order) { o.delivery_ask = false; o.delivery = r.delivery; } }); renderMy(MY);
     }).catch(function () { b.disabled = false; b.textContent = "Сохранить"; err("dlv-error", "Нет связи с сервером. Попробуйте ещё раз."); });
@@ -494,7 +503,7 @@
         box.onclick = function (e) { e.preventDefault(); e.stopPropagation(); };
         var col = l.querySelector(".row > div"), sm = col.querySelector("small"); col.insertBefore(t, sm); col.insertBefore(box, sm);  // сразу под названием (Сергей 04.12.2026: «так и не видел»)
       }
-      if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → кнопка в чат с ботом
+      if (s.write) {  // техплан: «есть возможность подать удалённо — свяжитесь с нами» → «Сообщения» в приложении (09.12.2026)
         var w = document.createElement("a"); w.className = "write"; w.textContent = "Написать"; w.href = "#";
         w.onclick = function (e) { e.preventDefault(); e.stopPropagation(); writeUs(); };
         l.querySelector(".row > div").appendChild(w);  // под описанием: в ряду с ценой на узком экране сжимал заголовок в столбик
@@ -570,7 +579,7 @@
   // --- 3. день выезда ---
   function renderCal() {
     var box = $("cal"); box.innerHTML = "";
-    if (!S.days.length) { box.textContent = "Свободных дней пока нет — напишите в чат с ботом."; return; }
+    if (!S.days.length) { box.textContent = "Свободных дней пока нет — напишите нам: «Задать вопрос» внизу."; return; }
     var byMonth = {};
     S.days.forEach(function (d) { var k = d.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(d); });
     Object.keys(byMonth).sort().forEach(function (k) {
@@ -675,7 +684,7 @@
         doneButtons(false); orderClosed();
       } else if (r.test) {
         $("done-icon").textContent = "🧪"; $("done-title").textContent = "Просмотр: оплата выключена";
-        $("done-text").textContent = "В настоящем приложении здесь откроется оплата ЮKassa, а в чат с ботом придёт заказ с кнопкой «Оплатить».";
+        $("done-text").textContent = "В настоящем приложении здесь откроется оплата ЮKassa.";
         doneButtons(false);
       } else {
         $("done-text").textContent = (r.again ? "Этот заказ уже создан — даём ту же ссылку. " : "")
@@ -691,7 +700,7 @@
     try { if (TG) { TG.openTelegramLink("https://t.me/" + (S.bot || "vvod_spb_bot")); TG.close(); return; } if (MX) { MX.openMaxLink(MAX_BOT); MX.close(); return; } } catch (e) {}
     window.open("https://t.me/" + (S.bot || "vvod_spb_bot"), "_blank");
   }
-  $("close").onclick = toBot;
+  $("close").onclick = function () { try { if (TG) { TG.close(); return; } if (MX) { MX.close(); return; } } catch (e) {} toBot(); };
   $("pay-card").onclick = function () { if (S.cardUrl) openLink(S.cardUrl); };
   $("to-home").onclick = function () { clearInterval(timer); loadMy(); show("s-svc"); };
   function doneButtons(pay) { $("pay-again").classList.toggle("hidden", !pay || !S.payUrl); $("pay-card").classList.toggle("hidden", !pay || !S.cardUrl); }
@@ -709,7 +718,7 @@
           clearInterval(timer);
           $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена";
           $("done-text").textContent = "Заказ в работе. " + (needsProject() ? "Пакет готовим 3 дня — сколько осталось, видно в «Ваших заказах». " : "")
-            + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Как только документы будут готовы, пришлём их в чат с ботом и спросим, как доставить.";
+            + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Когда документы будут готовы, здесь у заказа появится «Оформить доставку», а в чат придёт уведомление.";
           doneButtons(false); orderClosed();
         } else if (r.ok && r.status === "cancelled") {
           clearInterval(timer);
@@ -870,8 +879,8 @@
 
   // --- обратная связь: «Задать вопрос» на каждом экране клиента (слово Сергея 03.12.2026) ---
   Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (sc) {
-    if (sc.id === "s-cab") return;
-    var b = document.createElement("button"); b.type = "button"; b.className = "link ask"; b.textContent = "💬 Задать вопрос — ответим в чате с ботом";
+    if (sc.id === "s-cab" || sc.id === "s-msg") return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "link ask"; b.textContent = "💬 Задать вопрос";
     b.onclick = writeUs;
     var sp = sc.querySelector(".spacer"); sc.insertBefore(b, sp || null);
   });
@@ -879,13 +888,50 @@
   function loadMy(first) {
     if (!AUTH) return;
     post("my", {}).then(function (r) {
-      if (!r.ok) return; renderMy(r.orders);
+      if (!r.ok) return; UNREAD = r.unread || 0; renderMy(r.orders);
+      var dv = first && Q.get("dostavka");  // кнопка «Открыть приложение» под «Документы готовы» — сразу на доставку этого заказа
+      if (dv) r.orders.forEach(function (o) { if (o.id === dv && (o.delivery_ask || o.dlv_stage === "to_ship")) openDlv(o); });
+      if (first && Q.get("msgs")) openMsgs("");
       var want = first && Q.get("pasport");  // кнопка «Вписать паспортные данные» под «Оплата получена» — сразу на форму
       if (want && r.orders.some(function (o) { return o.id === want && o.passport === "need"; })) openPass(want);
       var ch = first && Q.get("chek");  // кнопка «Получить копию чека» в боте — сразу чек этого заказа
       if (ch) getReceipt({ id: ch }, null);  // чужой или неоплаченный заказ сервер не отдаст
     }).catch(function () {});
   }
+  // --- сообщения: переписка с нами прямо в приложении (указание Сергея 09.12.2026) ---
+  var UNREAD = 0, MSG = { order: "", back: "s-svc" };
+  function openMsgs(oid) {
+    var cur = document.querySelector(".screen:not(.hidden)");
+    MSG.order = oid || ""; MSG.back = cur && cur.id !== "s-msg" ? cur.id : "s-svc";
+    $("msg-order").textContent = oid ? "По заказу " + oid : "Вопрос по услугам или заказу — ответим здесь же.";
+    err("msg-error", ""); show("s-msg"); loadMsgs();
+  }
+  function loadMsgs() {
+    if (!AUTH) { renderMsgs([]); return; }
+    post("msgs", {}).then(function (r) { if (r.ok) { renderMsgs(r.msgs); UNREAD = 0; renderTodo(MY); } }).catch(function () {});
+  }
+  function renderMsgs(list) {
+    var box = $("msg-list"); box.innerHTML = "";
+    if (!list.length) { var p = document.createElement("p"); p.className = "muted"; p.textContent = "Сообщений пока нет. Напишите вопрос — ответим здесь, а в чат придёт уведомление."; box.appendChild(p); return; }
+    list.forEach(function (m) {
+      var d = document.createElement("div"); d.className = "msg " + (m.who === "a" ? "in" : "out");
+      var t = document.createElement("div"); t.textContent = m.text; d.appendChild(t);
+      var s = document.createElement("small"); s.textContent = (m.who === "a" ? "Мы" : "Вы") + " · " + m.ts + (m.order_id ? " · " + m.order_id : ""); d.appendChild(s);
+      box.appendChild(d);
+    });
+    box.lastChild.scrollIntoView({ block: "end" });
+  }
+  $("msg-send").onclick = function () {
+    var t = $("msg-text").value.trim(); err("msg-error", "");
+    if (!t) { err("msg-error", "Напишите сообщение."); return; }
+    var b = $("msg-send"); b.disabled = true; b.textContent = "⏳";
+    post("msg", { text: t, order_id: MSG.order }).then(function (r) {
+      b.disabled = false; b.textContent = "Отправить";
+      if (!r.ok) { err("msg-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
+      $("msg-text").value = ""; loadMsgs();
+    }).catch(function () { b.disabled = false; b.textContent = "Отправить"; err("msg-error", "Нет связи с сервером. Попробуйте ещё раз."); });
+  };
+  $("msg-back").onclick = function () { show(MSG.back || "s-svc"); };
   // --- старт ---
   $("how-btn").onclick = function () { $("how").classList.toggle("hidden"); };
   if (TG) { TG.ready(); TG.expand(); }
