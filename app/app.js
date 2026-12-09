@@ -387,15 +387,15 @@
   $("works-now").onchange = function () { $("works_now").value = this.checked ? "1" : ""; worksPaint(); saveDraft(); };
 
   // --- выбор доставки, когда документы готовы: Ozon или Яндекс, 1–2 дня, входит в стоимость (слово Сергея 03.12.2026);
-  // для Ozon — телефон кабинета Ozon, дальше клиент следит за посылкой там, срочной доставки нет (слово Сергея 09.12.2026) ---
+  // только до пункта выдачи; телефон, на который у клиента оформлен Ozon или Яндекс, — дальше он следит за посылкой там (слово Сергея 09.12.2026) ---
   var DLV = { order: "" };
   function dlvMethod() { var r = document.querySelector('input[name="dlv"]:checked'); return r ? r.value : ""; }
   function dlvPaint() {
     var m = dlvMethod();
     Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.parentNode.classList.toggle("on", r.checked); });
-    $("dlv-lbl").textContent = m === "yandex" ? "Адрес в Петербурге и удобное время" : "Адрес пункта Ozon или домашний адрес";
-    $("dlv-addr").placeholder = m === "yandex" ? "Улица, дом, квартира, подъезд, этаж; когда удобно" : "Город, улица, дом, квартира или адрес пункта Ozon";
-    $("dlv-ph-lbl").textContent = m === "yandex" ? "Телефон получателя — для курьера и СМС" : "Телефон, на который оформлен ваш кабинет Ozon";
+    var who = m === "yandex" ? "Яндекса" : "Ozon";
+    $("dlv-lbl").textContent = "Адрес пункта " + who + " или ваш адрес — отправим в ближайший пункт";
+    $("dlv-ph-lbl").textContent = m === "yandex" ? "Телефон, на который у вас оформлен Яндекс" : "Телефон, на который у вас оформлен Ozon";
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.onchange = dlvPaint; });
   function openDlv(o) {
@@ -410,7 +410,7 @@
     var m = dlvMethod(), a = $("dlv-addr").value.trim(), ph = $("dlv-phone").value.trim();
     if (!m) { err("dlv-error", "Выберите способ доставки."); return; }
     if (a.length < 5) { err("dlv-error", "Напишите адрес доставки."); return; }
-    if (ph.replace(/\D/g, "").length < 6) { err("dlv-error", m === "ozon" ? "Напишите телефон, на который оформлен ваш кабинет Ozon." : "Напишите телефон получателя — для курьера и СМС."); return; }
+    if (ph.replace(/\D/g, "").length < 6) { err("dlv-error", "Напишите телефон, на который у вас оформлен " + (m === "ozon" ? "Ozon." : "Яндекс.")); return; }
     var b = $("dlv-send"); b.disabled = true; b.textContent = "⏳ Сохраняем…";
     post("delivery", { order_id: DLV.order, method: m, address: a, phone: ph }).then(function (r) {
       b.disabled = false; b.textContent = "Сохранить";
@@ -418,7 +418,7 @@
       $("dlv-addr").value = "";
       $("done-icon").textContent = "📦"; $("done-title").textContent = "Доставку записали";
       $("done-text").textContent = r.delivery + ". Когда передадим документы в доставку, в чат придёт уведомление с трек-номером. Дальше следите за посылкой "
-        + (m === "ozon" ? "в приложении Ozon, в кабинете с номером " + ph + "." : "по ссылке из СМС Яндекса.");
+        + (m === "ozon" ? "в приложении Ozon" : "в приложении Яндекса (Go или Маркет)") + ", с номером " + ph + ".";
       $("done-summary").textContent = ""; doneButtons(false); show("s-done");
       MY.forEach(function (o) { if (o.id === DLV.order) { o.delivery_ask = false; o.delivery = r.delivery; } }); renderMy(MY);
     }).catch(function () { b.disabled = false; b.textContent = "Сохранить"; err("dlv-error", "Нет связи с сервером. Попробуйте ещё раз."); });
@@ -644,7 +644,7 @@
     if (needsVisit() && S.phone) L.push("📞 " + S.phone);
     if (S.files) L.push("📎 Файлов: " + S.files);
     if (needsProject()) { L.push("⏱ Пакет готовим 3 дня"); L.push(S.passDone || S.passFrom ? "📝 Данные заказчика для договоров получены" : "📝 После оплаты попросим паспортные данные заказчика для договоров"); }
-    L.push("📦 Доставка входит в стоимость: Ozon или Яндекс, 1–2 дня. Адрес спросим, когда документы будут готовы");
+    L.push("📦 Доставка входит в стоимость: до пункта выдачи Ozon или Яндекса, 1–2 дня. Адрес спросим, когда документы будут готовы");
     p.textContent = L.join("\n");
     box.appendChild(p);
     payLabel();
