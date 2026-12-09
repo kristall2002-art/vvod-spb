@@ -388,18 +388,53 @@
 
   // --- выбор доставки, когда документы готовы: Ozon или Яндекс, 1–2 дня, входит в стоимость (слово Сергея 03.12.2026);
   // только до пункта выдачи; телефон, на который у клиента оформлен Ozon или Яндекс, — дальше он следит за посылкой там (слово Сергея 09.12.2026) ---
-  var DLV = { order: "" };
+  var DLV = { order: "", pvz: "", manual: false };
+  // карта пунктов Яндекса — официальный виджет Яндекс Доставки (widget-pvz.dostavka.yandex.net, без ключа и договора).
+  // Только ПВЗ Яндекса (operator market_l4g). Карта не открылась — запасной ручной ввод адреса.
+  var PVZ = { state: "", timer: 0 };
+  function pvzFail() {
+    clearTimeout(PVZ.timer); PVZ.state = "fail"; $("pvz-sheet").classList.add("hidden");
+    DLV.manual = true; dlvPaint(); err("dlv-error", "Карта не открылась. Напишите адрес пункта Яндекса вручную — как можно точнее.");
+  }
+  function pvzStart() {
+    clearTimeout(PVZ.timer); PVZ.state = "ok";
+    var h = Math.max(320, window.innerHeight - 96);
+    try {
+      window.YaDelivery.createWidget({ containerId: "delivery-widget", params: {
+        city: "Санкт-Петербург", size: { height: h + "px", width: "100%" }, delivery_price: "входит в стоимость", delivery_term: "1–2 дня",
+        show_select_button: true, filter: { type: ["pickup_point", "terminal"], operator_ids: ["market_l4g"], payment_methods: ["already_paid"] } } });
+    } catch (e) { pvzFail(); }
+  }
+  function pvzOpen() {
+    err("dlv-error", ""); $("pvz-sheet").classList.remove("hidden");
+    if (PVZ.state === "ok" || PVZ.state === "load") return;
+    PVZ.state = "load"; PVZ.timer = setTimeout(pvzFail, 20000);
+    if (window.YaDelivery) { pvzStart(); return; }
+    document.addEventListener("YaNddWidgetLoad", pvzStart);
+    var sc = document.createElement("script"); sc.async = true; sc.src = "https://widget-pvz.dostavka.yandex.net/widget.js?v=2";
+    sc.onerror = pvzFail; document.head.appendChild(sc);
+  }
+  document.addEventListener("YaNddWidgetPointSelected", function (e) {
+    var d = (e && e.detail) || {}, a = (d.address && d.address.full_address) || "";
+    if (!a) return;
+    DLV.pvz = "Пункт Яндекса: " + a; $("pvz-sheet").classList.add("hidden"); err("dlv-error", ""); dlvPaint(); ev("pvz", d.id || "");
+  });
+  $("dlv-map").onclick = pvzOpen;
+  $("pvz-close").onclick = function () { $("pvz-sheet").classList.add("hidden"); };
   function dlvMethod() { var r = document.querySelector('input[name="dlv"]:checked'); return r ? r.value : ""; }
   function dlvPaint() {
     var m = dlvMethod();
     Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.parentNode.classList.toggle("on", r.checked); });
-    var who = m === "yandex" ? "Яндекса" : "Ozon";
-    $("dlv-lbl").textContent = "Адрес пункта " + who + " или ваш адрес — отправим в ближайший пункт";
+    var who = m === "yandex" ? "Яндекса" : "Ozon", map = m === "yandex" && !DLV.manual;
+    $("dlv-lbl").textContent = map ? "Пункт выдачи Яндекса" : "Адрес пункта " + who + " или ваш адрес — отправим в ближайший пункт";
+    $("dlv-map").classList.toggle("hidden", !map); $("dlv-addr").classList.toggle("hidden", map);
+    $("dlv-map").textContent = DLV.pvz ? "🗺 Выбрать другой пункт" : "🗺 Выбрать пункт на карте";
+    $("dlv-picked").textContent = DLV.pvz ? "📍 " + DLV.pvz.replace("Пункт Яндекса: ", "") : ""; $("dlv-picked").classList.toggle("hidden", !(map && DLV.pvz));
     $("dlv-ph-lbl").textContent = m === "yandex" ? "Телефон, на который у вас оформлен Яндекс" : "Телефон, на который у вас оформлен Ozon";
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.onchange = dlvPaint; });
   function openDlv(o) {
-    DLV.order = o.id; $("dlv-order").textContent = (o.address ? o.address + " · " : "") + "заказ " + o.id; err("dlv-error", "");
+    DLV.order = o.id; DLV.pvz = ""; $("dlv-order").textContent = (o.address ? o.address + " · " : "") + "заказ " + o.id; err("dlv-error", "");
     if (!$("dlv-phone").value) $("dlv-phone").value = o.dlv_phone || "";
     var m = o.delivery_method || "ozon";
     Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.checked = r.value === m; });
@@ -409,13 +444,14 @@
     err("dlv-error", "");
     var m = dlvMethod(), a = $("dlv-addr").value.trim(), ph = $("dlv-phone").value.trim();
     if (!m) { err("dlv-error", "Выберите способ доставки."); return; }
+    if (m === "yandex" && !DLV.manual) { if (!DLV.pvz) { err("dlv-error", "Выберите пункт выдачи на карте."); return; } a = DLV.pvz; }
     if (a.length < 5) { err("dlv-error", "Напишите адрес доставки."); return; }
     if (ph.replace(/\D/g, "").length < 6) { err("dlv-error", "Напишите телефон, на который у вас оформлен " + (m === "ozon" ? "Ozon." : "Яндекс.")); return; }
     var b = $("dlv-send"); b.disabled = true; b.textContent = "⏳ Сохраняем…";
     post("delivery", { order_id: DLV.order, method: m, address: a, phone: ph }).then(function (r) {
       b.disabled = false; b.textContent = "Сохранить";
       if (!r.ok) { err("dlv-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
-      $("dlv-addr").value = "";
+      $("dlv-addr").value = ""; DLV.pvz = "";
       $("done-icon").textContent = "📦"; $("done-title").textContent = "Доставку записали";
       $("done-text").textContent = r.delivery + ". Когда передадим документы в доставку, в чат придёт уведомление с трек-номером. Дальше следите за посылкой "
         + (m === "ozon" ? "в приложении Ozon" : "в приложении Яндекса (Go или Маркет)") + ", с номером " + ph + ".";

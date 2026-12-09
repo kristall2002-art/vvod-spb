@@ -14,7 +14,7 @@ var c=null;try{c=localStorage.getItem('vvod_th');}catch(e){}
 function sys(){var T=window.Telegram&&Telegram.WebApp;if(T&&T.themeParams&&T.themeParams.bg_color)return T.colorScheme==='dark';
 try{return matchMedia('(prefers-color-scheme: dark)').matches;}catch(e){return false;}}
 var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' dk';r.style.colorScheme=d?'dark':'light';window.__thSys=sys;})();</script>
-<link rel="stylesheet" href="app.css?v=20">
+<link rel="stylesheet" href="app.css?v=21">
 </head>
 <body>
 <main id="app">
@@ -236,6 +236,9 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     <label class="svc"><input type="radio" name="dlv" value="yandex"><div class="row"><div><b>🚚 Яндекс Доставка — 1–2 дня</b><small>В пункт выдачи Яндекса. Нужен телефон, на который у вас оформлен Яндекс (Go или Маркет): посылка появится в приложении Яндекса.</small></div></div></label>
   </div>
   <label class="lbl" id="dlv-lbl">Адрес</label>
+  <!-- пункт Яндекса — на официальной карте Яндекс Доставки, без ручного ввода (слово Сергея 09.12.2026) -->
+  <button type="button" id="dlv-map" class="ghost map-btn hidden">🗺 Выбрать пункт на карте</button>
+  <p id="dlv-picked" class="picked hidden"></p>
   <input type="text" id="dlv-addr" class="field" placeholder="Адрес пункта или ваш: город, улица, дом">
   <label class="lbl" for="dlv-phone" id="dlv-ph-lbl">Телефон получателя</label>
   <input type="tel" id="dlv-phone" class="field" placeholder="+7 900 000-00-00" autocomplete="tel">
@@ -246,6 +249,12 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
     <button class="main" id="dlv-send">Сохранить</button>
   </div>
 </section>
+
+<div id="pvz-sheet" class="wsheet hidden" role="dialog" aria-label="Пункты выдачи Яндекса">
+  <div class="top"><button type="button" id="pvz-close">Закрыть</button><b>Пункты выдачи Яндекса</b><span style="width:56px"></span></div>
+  <div class="hint">Найдите улицу поиском, нажмите на пункт и «Выбрать»</div>
+  <div id="delivery-widget" class="pvz-box"></div>
+</div>
 
 <div id="wsheet" class="wsheet hidden" role="dialog" aria-label="Период работ">
   <div class="top"><button type="button" id="ws-cancel">Отмена</button><b id="ws-title">Период работ</b><button type="button" id="ws-reset">Сбросить</button></div>
@@ -272,7 +281,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 <script src="admin.js?v=8"></script>
 </body>
 </html>
