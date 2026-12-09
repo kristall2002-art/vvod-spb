@@ -36,7 +36,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 3. Сроки работ — или отметьте «Квартира готова к вводу»
 📷 Вместо ввода можно прикрепить фото или сканы паспорта и согласованного листа: тогда заполнять ничего не нужно, всё заполним сами — так ещё быстрее.</div>
   <h2>Что заказать?</h2>
-  <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Доставка бумажных документов входит в стоимость: Ozon за 1–3 дня или, если срочно, курьер Яндекс Доставки по Петербургу. Доставку оформите здесь же, когда документы будут готовы.</p>
+  <p class="muted">Отметьте нужное. Оплата одна на всё.<br>📦 Доставка бумажных документов входит в стоимость: Ozon или Яндекс Доставка, 1–2 дня. Доставку оформите здесь же, когда документы будут готовы.</p>
   <div id="svc-list" class="list"></div>
   <div id="my-box" class="hidden"><h2>Ваши заказы</h2><div id="my-list" class="list"></div></div>
   <button class="link" id="how-btn" type="button">Как это работает</button>
@@ -45,7 +45,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 3. Для переобмера оставляете телефон и выбираете день и время выезда кадастрового инженера.
 4. Оплачиваете одним платежом по СБП или картой — сразу или потом из «Ваших заказов».
 5. Пакет готовим 3 дня. Сколько прошло и сколько осталось — в разделе «Ваши заказы».
-6. Когда документы готовы, у заказа появится «Оформить доставку»: Ozon за 1–3 дня или срочно курьером Яндекс Доставки, входит в стоимость. В чат придёт уведомление.
+6. Когда документы готовы, у заказа появится «Оформить доставку»: Ozon или Яндекс Доставка, 1–2 дня, входит в стоимость. В чат придёт уведомление.
 Вопрос — кнопка «Задать вопрос»: переписка и ответы здесь же, в приложении.</div>
   <div class="spacer"></div>
   <div id="also" class="also">Также у нас:<br>📄 <a href="#" data-also="egrn">Выписки ЕГРН</a><br>🏛 <a href="#" data-also="kgiop">Справки КГИОП о статусе объекта, разъяснения по 73-ФЗ и охранное обязательство</a></div>
@@ -230,14 +230,14 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
 <section id="s-dlv" class="screen hidden">
   <h2>Как доставить документы</h2>
   <p class="muted" id="dlv-order"></p>
-  <p class="muted small">Доставка входит в стоимость, доплачивать ничего не нужно.</p>
+  <p class="muted small">Доставка входит в стоимость, 1–2 дня. Дальше за посылкой вы следите уже не здесь: в приложении Ozon или по ссылке от Яндекса.</p>
   <div class="list" id="dlv-pick">
-    <label class="svc"><input type="radio" name="dlv" value="ozon"><div class="row"><div><b>📦 Ozon — 1–3 дня</b><small>В пункт выдачи Ozon или домой.</small></div></div></label>
-    <label class="svc"><input type="radio" name="dlv" value="yandex"><div class="row"><div><b>🚀 Яндекс Доставка — срочно</b><small>Курьер привезёт в тот же день. Только по Петербургу.</small></div></div></label>
+    <label class="svc"><input type="radio" name="dlv" value="ozon"><div class="row"><div><b>📦 Ozon — 1–2 дня</b><small>В пункт выдачи Ozon или домой. Нужен телефон, на который оформлен ваш кабинет Ozon: посылка появится там, в приложении Ozon.</small></div></div></label>
+    <label class="svc"><input type="radio" name="dlv" value="yandex"><div class="row"><div><b>🚚 Яндекс Доставка — 1–2 дня</b><small>Курьер по Петербургу. На ваш телефон Яндекс пришлёт СМС со ссылкой, где посылка.</small></div></div></label>
   </div>
   <label class="lbl" id="dlv-lbl">Адрес</label>
   <input type="text" id="dlv-addr" class="field" placeholder="Город, улица, дом, квартира или адрес пункта Ozon">
-  <label class="lbl" for="dlv-phone">Телефон получателя</label>
+  <label class="lbl" for="dlv-phone" id="dlv-ph-lbl">Телефон получателя</label>
   <input type="tel" id="dlv-phone" class="field" placeholder="+7 900 000-00-00" autocomplete="tel">
   <div id="dlv-error" class="status err hidden"></div>
   <div class="spacer"></div>
@@ -272,7 +272,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=42"></script>
-<script src="admin.js?v=6"></script>
+<script src="app.js?v=43"></script>
+<script src="admin.js?v=7"></script>
 </body>
 </html>

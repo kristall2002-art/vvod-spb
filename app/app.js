@@ -386,7 +386,8 @@
   function worksPaint() { var on = $("works_now").value === "1"; $("works-now").checked = on; $("works-fields").classList.toggle("hidden", on); }
   $("works-now").onchange = function () { $("works_now").value = this.checked ? "1" : ""; worksPaint(); saveDraft(); };
 
-  // --- выбор доставки, когда документы готовы: Ozon по умолчанию, Яндекс — срочно; входит в стоимость (слово Сергея 03.12.2026) ---
+  // --- выбор доставки, когда документы готовы: Ozon или Яндекс, 1–2 дня, входит в стоимость (слово Сергея 03.12.2026);
+  // для Ozon — телефон кабинета Ozon, дальше клиент следит за посылкой там, срочной доставки нет (слово Сергея 09.12.2026) ---
   var DLV = { order: "" };
   function dlvMethod() { var r = document.querySelector('input[name="dlv"]:checked'); return r ? r.value : ""; }
   function dlvPaint() {
@@ -394,6 +395,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.parentNode.classList.toggle("on", r.checked); });
     $("dlv-lbl").textContent = m === "yandex" ? "Адрес в Петербурге и удобное время" : "Адрес пункта Ozon или домашний адрес";
     $("dlv-addr").placeholder = m === "yandex" ? "Улица, дом, квартира, подъезд, этаж; когда удобно" : "Город, улица, дом, квартира или адрес пункта Ozon";
+    $("dlv-ph-lbl").textContent = m === "yandex" ? "Телефон получателя — для курьера и СМС" : "Телефон, на который оформлен ваш кабинет Ozon";
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="dlv"]'), function (r) { r.onchange = dlvPaint; });
   function openDlv(o) {
@@ -408,14 +410,15 @@
     var m = dlvMethod(), a = $("dlv-addr").value.trim(), ph = $("dlv-phone").value.trim();
     if (!m) { err("dlv-error", "Выберите способ доставки."); return; }
     if (a.length < 5) { err("dlv-error", "Напишите адрес доставки."); return; }
-    if (ph.replace(/\D/g, "").length < 6) { err("dlv-error", "Напишите телефон получателя — для курьера и кода получения."); return; }
+    if (ph.replace(/\D/g, "").length < 6) { err("dlv-error", m === "ozon" ? "Напишите телефон, на который оформлен ваш кабинет Ozon." : "Напишите телефон получателя — для курьера и СМС."); return; }
     var b = $("dlv-send"); b.disabled = true; b.textContent = "⏳ Сохраняем…";
     post("delivery", { order_id: DLV.order, method: m, address: a, phone: ph }).then(function (r) {
       b.disabled = false; b.textContent = "Сохранить";
       if (!r.ok) { err("dlv-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
       $("dlv-addr").value = "";
       $("done-icon").textContent = "📦"; $("done-title").textContent = "Доставку записали";
-      $("done-text").textContent = r.delivery + ". Когда передадим документы в доставку, трек появится здесь, в «Ваших заказах», а в чат придёт уведомление.";
+      $("done-text").textContent = r.delivery + ". Когда передадим документы в доставку, в чат придёт уведомление с трек-номером. Дальше следите за посылкой "
+        + (m === "ozon" ? "в приложении Ozon, в кабинете с номером " + ph + "." : "по ссылке из СМС Яндекса.");
       $("done-summary").textContent = ""; doneButtons(false); show("s-done");
       MY.forEach(function (o) { if (o.id === DLV.order) { o.delivery_ask = false; o.delivery = r.delivery; } }); renderMy(MY);
     }).catch(function () { b.disabled = false; b.textContent = "Сохранить"; err("dlv-error", "Нет связи с сервером. Попробуйте ещё раз."); });
@@ -641,7 +644,7 @@
     if (needsVisit() && S.phone) L.push("📞 " + S.phone);
     if (S.files) L.push("📎 Файлов: " + S.files);
     if (needsProject()) { L.push("⏱ Пакет готовим 3 дня"); L.push(S.passDone || S.passFrom ? "📝 Данные заказчика для договоров получены" : "📝 После оплаты попросим паспортные данные заказчика для договоров"); }
-    L.push("📦 Доставка входит в стоимость: Ozon или, если срочно, Яндекс. Адрес спросим, когда документы будут готовы");
+    L.push("📦 Доставка входит в стоимость: Ozon или Яндекс, 1–2 дня. Адрес спросим, когда документы будут готовы");
     p.textContent = L.join("\n");
     box.appendChild(p);
     payLabel();

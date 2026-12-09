@@ -53,7 +53,7 @@
       var sub = [o.services_ru.join(", "), "🏠 " + (o.address || ""), o.visit_ru ? "📅 " + o.visit_ru : "", o.project_code ? "📐 Проект " + o.project_code + (o.project_org ? " · " + o.project_org : "") : "",
                  o.project_date ? "📅 Согласован " + K.ruDate(o.project_date) + (o.works_end ? ", работы окончены " + K.ruDate(o.works_end) : "") : "", o.phone ? "📞 " + o.phone : "", o.email ? "✉️ " + o.email : "",
                  "👤 " + (o.user_name || "") + (o.username ? " @" + o.username : "") + " · " + o.created_ru, o.photos ? "📎 файлов: " + o.photos : "",
-                 o.dlv_how ? "📦 " + o.dlv_how + " — " + (o.delivery_address || "") : "", o.dlv_how && o.dlv_phone ? "📞 Получатель: " + o.dlv_phone : "",
+                 o.dlv_how ? "📦 " + o.dlv_how + " — " + (o.delivery_address || "") : "", o.dlv_how && o.dlv_phone ? ((o.delivery_method || "ozon") === "ozon" ? "📞 Кабинет Ozon: " : "📞 Получатель: ") + o.dlv_phone : "",
                  o.track ? "🔢 Трек: " + o.track : "", o.note ? "📝 " + o.note : ""]
                 .filter(Boolean).join("\n");
       c.appendChild(el("div", "sub", sub));
