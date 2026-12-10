@@ -216,3 +216,18 @@ button.wide{width:100%;margin:6px 0 2px;padding:13px}
 .map-btn{display:block;width:100%;margin:8px 0 0}
 .picked{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--card);border:1.5px solid var(--line);font-size:.95rem;line-height:1.35}
 .pvz-box{flex:1;min-height:0;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+/* переписка в «Кабинете» (задание KATE 10.12.2026) */
+.switch i,.th i.nw{font-style:normal;display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--warn);color:#fff;font-size:0.75rem;line-height:20px;text-align:center}
+.switch i:empty{display:none}
+#t-msgs,#t-msgs .card{min-width:0;max-width:100%}
+.th{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.th.new{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
+.th .last{color:var(--text);font-size:0.875rem;margin-top:4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.th .meta{color:var(--mute);font-size:0.8125rem;margin-top:3px;overflow-wrap:anywhere}
+.thv-head{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.thv-head button{flex:none;padding:8px 12px;border:0;border-radius:10px;background:var(--chip);color:var(--blue);font:inherit;font-weight:600;cursor:pointer}
+.thv-head b{min-width:0;overflow-wrap:anywhere}
+#t-msgs .msg.in{background:var(--card)}
+#t-msgs .msg.out{background:var(--okbg)}
+.acts button.hasnew{background:var(--warn);color:#fff}
+#t-msgs p.muted{white-space:pre-line}

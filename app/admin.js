@@ -5,22 +5,33 @@
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   var D = null, tab = "orders", lastClient = "s-svc";
+  var TH = null, THT = null;  // открытая переписка (задание KATE 10.12.2026) и таймер её обновления
+  var QS = new URLSearchParams(location.search), WANT = QS.get("thread");  // кнопка «Ответить в «Кабинете»» под сообщением клиента в боте
 
   K.post("whoami", {}).then(function (r) {
     if (!r.admin && !K.PREVIEW) return;
     $("adm-switch").classList.remove("hidden");
     Array.prototype.forEach.call(document.querySelectorAll("#adm-switch button"), function (b) { b.onclick = function () { view(b.getAttribute("data-v")); }; });
+    if (WANT) {  // ждём, пока клиентская часть покажет первый экран, иначе она закроет кабинет поверх
+      var tries = 0, w = WANT; WANT = null;
+      var iv = setInterval(function () {
+        if ($("s-svc").classList.contains("hidden") && ++tries < 40) return;
+        clearInterval(iv); tab = "msgs"; view("cab"); openThread(w);
+      }, 150);
+    }
+    else load();  // счётчик новых сообщений на «Кабинете» виден и из клиентской части
+    setInterval(function () { if (!document.hidden) load(); }, 30000);
   }).catch(function () {});
 
   function view(v) {
     Array.prototype.forEach.call(document.querySelectorAll("#adm-switch button"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === v); });
-    if (v === "client") { K.show(lastClient); return; }
+    if (v === "client") { closeThread(); K.show(lastClient); return; }
     var cur = document.querySelector(".screen:not(.hidden)");
     if (cur && cur.id !== "s-cab") lastClient = cur.id;
     K.show("s-cab"); load();
   }
   function load() { return K.post("admin", {}).then(function (r) { if (!r.ok) { said(["Кабинет недоступен: " + (r.error || "")], true); return; } D = r; render(); }); }
-  Array.prototype.forEach.call(document.querySelectorAll("#cab-tabs button"), function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); render(); }; });
+  Array.prototype.forEach.call(document.querySelectorAll("#cab-tabs button"), function (b) { b.onclick = function () { tab = b.getAttribute("data-t"); closeThread(); render(); }; });
   function said(list, isErr) { var s = $("cab-said"); s.className = isErr ? "status err" : "status"; s.textContent = (list || []).join("\n") || "Готово."; s.classList.remove("hidden"); setTimeout(function () { s.classList.add("hidden"); }, 6000); }
   function act(body, btn) {
     if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "⏳"; }
@@ -34,10 +45,12 @@
   function render() {
     if (!D) return;
     Array.prototype.forEach.call(document.querySelectorAll("#cab-tabs button"), function (b) { b.classList.toggle("on", b.getAttribute("data-t") === tab); });
-    $("t-orders").classList.toggle("hidden", tab !== "orders"); $("t-week").classList.toggle("hidden", tab !== "week");
+    $("t-orders").classList.toggle("hidden", tab !== "orders"); $("t-week").classList.toggle("hidden", tab !== "week"); $("t-msgs").classList.toggle("hidden", tab !== "msgs");
     var active = D.orders.filter(function (o) { return o.status === "paid" || o.status === "scheduled"; }).length;
     $("n-orders").textContent = active ? String(active) : "";
-    if (tab === "orders") renderOrders(); else renderWeek();
+    var nw = (D.threads || []).reduce(function (a, t) { return a + (t.unread || 0); }, 0);
+    $("n-msgs").textContent = nw ? String(nw) : ""; $("n-cab").textContent = nw ? String(nw) : "";
+    if (tab === "orders") renderOrders(); else if (tab === "msgs") { if (!TH) renderThreads(); } else renderWeek();
   }
   var CHIP = { pending: "warn", paid: "", scheduled: "ok", done: "off", cancelled: "off" };
   // доставка бумажного комплекта (задание KATE 09.12.2026): ждёт адреса → к отправке → в пути → вручено
@@ -66,7 +79,10 @@
         if (nx) { var bd = el("button", "pri", nx[1]); bd.onclick = function () { toggleBox(c, nx[0], o); }; acts.appendChild(bd); }
         if (o.dlv_stage === "shipped") { var bt = el("button", "", "Изменить трек"); bt.onclick = function () { toggleBox(c, "shipped", o); }; acts.appendChild(bt); }
       } else if (work) { var b3 = el("button", "", "Готово"); b3.onclick = function () { toggleBox(c, "done", o); }; acts.appendChild(b3); }
-      if (o.status !== "cancelled" && o.status !== "done") { var b4 = el("button", "", "Написать"); b4.onclick = function () { toggleBox(c, "message", o); }; acts.appendChild(b4); }
+      if (o.user_id) {  // переписка с клиентом: прочитать и ответить (задание KATE 10.12.2026)
+        var b4 = el("button", o.msg_unread ? "hasnew" : "", "💬 Переписка" + (o.msg_unread ? " · новых " + o.msg_unread : ""));
+        b4.onclick = function () { tab = "msgs"; openThread(o.user_id, o.id); }; acts.appendChild(b4);
+      }
       var b5 = el("button", "", "Заметка"); b5.onclick = function () { toggleBox(c, "note", o); }; acts.appendChild(b5);
       if (["pending", "paid", "scheduled"].indexOf(o.status) >= 0) { var b6 = el("button", "", "Отменить"); b6.onclick = function () { toggleBox(c, "cancel", o); }; acts.appendChild(b6); }
       c.appendChild(acts); box.appendChild(c);
@@ -88,6 +104,69 @@
     var go = el("button", "pri", { ready: "Отправить клиенту", shipped: "Передан в доставку", delivered: "Вручено — выполнен", move: "Перенести", done: "Отметить выполненным", message: "Отправить", note: "Сохранить", cancel: "Отменить заказ" }[kind]);
     go.onclick = function () { act({ order_id: o.id, action: kind, text: ta.value.trim(), date: sd ? sd.value : "", slot: ss ? ss.value : "" }, go); };
     row.appendChild(go); r.appendChild(row); card.appendChild(r); if (kind !== "ready") ta.focus();
+  }
+  function renderThreads() {
+    var box = $("t-msgs"); box.innerHTML = "";
+    var list = D.threads || [];
+    if (!list.length) { box.appendChild(el("p", "muted", "Сообщений от клиентов пока нет.")); return; }
+    box.appendChild(el("p", "muted", "Новые сверху. Нажмите на переписку — откроется вся, ответ внизу."));
+    list.forEach(function (t) {
+      var c = el("button", "card th" + (t.unread ? " new" : ""));
+      var top = el("div", "top"); top.appendChild(el("div", "name", (t.name || "Клиент") + (t.username ? " @" + t.username : "") + (t.max ? " · MAX" : "")));
+      if (t.unread) top.appendChild(el("i", "nw", String(t.unread))); c.appendChild(top);
+      c.appendChild(el("div", "last", (t.last_who === "a" ? "Мы: " : "") + t.last_text));
+      c.appendChild(el("div", "meta", t.last_ts + (t.orders && t.orders.length ? " · " + t.orders.join(", ") : "")));
+      c.onclick = function () { openThread(t.user_id); };
+      box.appendChild(c);
+    });
+  }
+  function closeThread() { TH = null; if (THT) { clearInterval(THT); THT = null; } }
+  function openThread(uid, oid) {
+    closeThread(); TH = { uid: String(uid), oid: oid || "" };
+    if (tab !== "msgs") tab = "msgs";
+    render();
+    var box = $("t-msgs"); box.innerHTML = ""; box.appendChild(el("p", "muted", "Загружаю переписку…"));
+    loadThread(true);
+    THT = setInterval(function () { if (TH && !document.hidden) loadThread(false); }, 15000);
+  }
+  function loadThread(first) {
+    var want = TH && TH.uid; if (!want) return;
+    K.post("admin", { thread: want }).then(function (r) {
+      if (!TH || TH.uid !== want) return;
+      if (!r.ok) { said([r.error || "Не открылась переписка."], true); return; }
+      var keep = $("thv-text") ? $("thv-text").value : "";
+      renderThread(r.thread, keep, first);
+      if (first) load();  // счётчики новых — после того как прочитали
+    }).catch(function () { said(["Нет связи с сервером."], true); });
+  }
+  function renderThread(t, keep, first) {
+    var box = $("t-msgs"); box.innerHTML = "";
+    var head = el("div", "thv-head"); var back = el("button", "", "← Все");
+    back.onclick = function () { closeThread(); renderThreads(); }; head.appendChild(back);
+    head.appendChild(el("b", "", (t.name || "Клиент") + (t.username ? " @" + t.username : "") + (t.max ? " · MAX" : ""))); box.appendChild(head);
+    if (t.orders && t.orders.length) box.appendChild(el("p", "muted", t.orders.map(function (o) { return o.id + (o.address ? " — " + o.address : ""); }).join("\n")));
+    var ms = el("div", "msgs");
+    if (!t.msgs.length) ms.appendChild(el("p", "muted", "Сообщений пока нет. Напишите первым — клиенту придёт уведомление с кнопкой приложения."));
+    t.msgs.forEach(function (m) {
+      var d = el("div", "msg " + (m.who === "a" ? "out" : "in")); d.appendChild(el("div", "", m.text));
+      d.appendChild(el("small", "", (m.who === "a" ? "Мы" + (m.seen ? " · прочитано" : "") : "Клиент" + (m.src === "chat" ? " · из чата бота" : "")) + " · " + m.ts + (m.order_id ? " · " + m.order_id : "")));
+      ms.appendChild(d);
+    });
+    box.appendChild(ms);
+    var r = el("div", "reply"); var ta = el("textarea"); ta.id = "thv-text"; ta.placeholder = "Ответ клиенту"; ta.value = keep || ""; r.appendChild(ta);
+    var row = el("div", "row"); var go = el("button", "pri", "Отправить");
+    go.onclick = function () {
+      var txt = ta.value.trim(); if (!txt) { said(["Напишите ответ."], true); return; }
+      go.disabled = true; go.textContent = "⏳";
+      K.post("admin/act", { action: "reply", user_id: t.user_id, order_id: (TH && TH.oid) || "", text: txt }).then(function (x) {
+        go.disabled = false; go.textContent = "Отправить";
+        said(x.ok ? x.said : [x.error || "Не получилось."], !x.ok);
+        if (x.ok) { ta.value = ""; loadThread(false); load(); }
+      }).catch(function () { go.disabled = false; go.textContent = "Отправить"; said(["Нет связи с сервером."], true); });
+    };
+    row.appendChild(go); r.appendChild(row); box.appendChild(r);
+    r.appendChild(el("p", "muted", "Ответ появится у клиента в приложении, в чат ему придёт уведомление с кнопкой «Открыть приложение»."));
+    if (first) ms.lastChild && ms.lastChild.scrollIntoView({ block: "end" });
   }
   function renderWeek() {
     var box = $("t-week"); box.innerHTML = "";
