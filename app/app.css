@@ -231,3 +231,9 @@ button.wide{width:100%;margin:6px 0 2px;padding:13px}
 #t-msgs .msg.out{background:var(--okbg)}
 .acts button.hasnew{background:var(--warn);color:#fff}
 #t-msgs p.muted{white-space:pre-line}
+/* вложения в переписке (задание KATE 10.12.2026) */
+.attach{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;padding:11px 12px;border:1.5px dashed var(--line);border-radius:10px;color:var(--blue);font-size:0.9375rem;font-weight:600;cursor:pointer;position:relative;overflow:hidden}
+.attach input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+#msg-files,.att-names{margin:6px 0 0;font-size:0.875rem;overflow-wrap:anywhere;white-space:pre-line}
+.msg img.att{display:block;max-width:100%;max-height:260px;margin:2px 0 4px;border-radius:10px;cursor:pointer;background:var(--chip)}
+.msg a.att{display:inline-block;margin:2px 0 4px;color:var(--blue);font-weight:600;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}

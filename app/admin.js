@@ -127,7 +127,7 @@
     render();
     var box = $("t-msgs"); box.innerHTML = ""; box.appendChild(el("p", "muted", "Загружаю переписку…"));
     loadThread(true);
-    THT = setInterval(function () { if (TH && !document.hidden) loadThread(false); }, 15000);
+    THT = setInterval(function () { var f = document.querySelector("#t-msgs .reply input[type=file]"); if (TH && !document.hidden && !(f && f.files && f.files.length)) loadThread(false); }, 15000);
   }
   function loadThread(first) {
     var want = TH && TH.uid; if (!want) return;
@@ -148,20 +148,28 @@
     var ms = el("div", "msgs");
     if (!t.msgs.length) ms.appendChild(el("p", "muted", "Сообщений пока нет. Напишите первым — клиенту придёт уведомление с кнопкой приложения."));
     t.msgs.forEach(function (m) {
-      var d = el("div", "msg " + (m.who === "a" ? "out" : "in")); d.appendChild(el("div", "", m.text));
+      var d = el("div", "msg " + (m.who === "a" ? "out" : "in"));
+      if (m.file_url && K.attEl) d.appendChild(K.attEl(m));  // вложение: фото видно сразу, нажать — откроется целиком
+      if (m.text) d.appendChild(el("div", "", m.text));
       d.appendChild(el("small", "", (m.who === "a" ? "Мы" + (m.seen ? " · прочитано" : "") : "Клиент" + (m.src === "chat" ? " · из чата бота" : "")) + " · " + m.ts + (m.order_id ? " · " + m.order_id : "")));
       ms.appendChild(d);
     });
     box.appendChild(ms);
     var r = el("div", "reply"); var ta = el("textarea"); ta.id = "thv-text"; ta.placeholder = "Ответ клиенту"; ta.value = keep || ""; r.appendChild(ta);
+    var lab = el("label", "attach", "📎 Прикрепить файл"); var fi = el("input"); fi.type = "file"; fi.multiple = true; lab.appendChild(fi); r.appendChild(lab);
+    var fnames = el("div", "att-names muted hidden"); r.appendChild(fnames);
+    fi.onchange = function () { var fs = fi.files || []; fnames.textContent = Array.prototype.map.call(fs, function (f) { return "📎 " + f.name; }).join("\n"); fnames.classList.toggle("hidden", !fs.length); };
     var row = el("div", "row"); var go = el("button", "pri", "Отправить");
     go.onclick = function () {
-      var txt = ta.value.trim(); if (!txt) { said(["Напишите ответ."], true); return; }
+      var txt = ta.value.trim(), fs = fi.files || [];
+      if (!txt && !fs.length) { said(["Напишите ответ или прикрепите файл."], true); return; }
       go.disabled = true; go.textContent = "⏳";
-      K.post("admin/act", { action: "reply", user_id: t.user_id, order_id: (TH && TH.oid) || "", text: txt }).then(function (x) {
+      var req = fs.length && K.upload ? K.upload("msgfile", { user_id: t.user_id, order_id: (TH && TH.oid) || "", text: txt }, fs)
+                                      : K.post("admin/act", { action: "reply", user_id: t.user_id, order_id: (TH && TH.oid) || "", text: txt });
+      req.then(function (x) {
         go.disabled = false; go.textContent = "Отправить";
         said(x.ok ? x.said : [x.error || "Не получилось."], !x.ok);
-        if (x.ok) { ta.value = ""; loadThread(false); load(); }
+        if (x.ok) { ta.value = ""; fi.value = ""; fi.onchange(); loadThread(false); load(); }
       }).catch(function () { go.disabled = false; go.textContent = "Отправить"; said(["Нет связи с сервером."], true); });
     };
     row.appendChild(go); r.appendChild(row); box.appendChild(r);

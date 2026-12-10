@@ -769,7 +769,8 @@
     }, 5000);
   }
 
-  window.VV = { post: post, show: show, openLink: openLink, INIT: INIT || TK, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate };
+  window.VV = { post: post, show: show, openLink: openLink, INIT: INIT || TK, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate,
+                upload: function (p, f, fs) { return upload(p, f, fs); }, attEl: function (m) { return attEl(m); } };
 
   // --- размер текста A−/A+ и тема ☀/☾ — как у Ольги Шевелевой (слово Сергея 03.12.2026) ---
   var FSL = [.9, 1, 1.1, 1.2, 1.32, 1.45], FSI = typeof window.__fsi === "number" ? window.__fsi : 1;
@@ -954,20 +955,46 @@
     if (!list.length) { var p = document.createElement("p"); p.className = "muted"; p.textContent = "Сообщений пока нет. Напишите вопрос — ответим здесь, а в чат придёт уведомление."; box.appendChild(p); return; }
     list.forEach(function (m) {
       var d = document.createElement("div"); d.className = "msg " + (m.who === "a" ? "in" : "out");
-      var t = document.createElement("div"); t.textContent = m.text; d.appendChild(t);
+      if (m.file_url) d.appendChild(attEl(m));
+      if (m.text) { var t = document.createElement("div"); t.textContent = m.text; d.appendChild(t); }
       var s = document.createElement("small"); s.textContent = (m.who === "a" ? "Мы" : "Вы") + " · " + m.ts + (m.order_id ? " · " + m.order_id : ""); d.appendChild(s);
       box.appendChild(d);
     });
     box.lastChild.scrollIntoView({ block: "end" });
   }
+  // вложение к сообщению (задание KATE 10.12.2026): фото, скан, PDF — уходит вместе с текстом
+  function attEl(m) {
+    var a;
+    if (m.file_img) { a = document.createElement("img"); a.className = "att"; a.src = m.file_url; a.alt = m.file_name || "фото"; a.loading = "lazy"; }
+    else { a = document.createElement("a"); a.className = "att"; a.textContent = "📎 " + (m.file_name || "файл"); a.href = m.file_url; }
+    a.onclick = function (e) { e.preventDefault(); openLink(m.file_url); };
+    return a;
+  }
+  function upload(path, fields, files) {
+    var fd = new FormData(); var a = auth({});
+    Object.keys(a).forEach(function (k) { fd.append(k, a[k]); });
+    Object.keys(fields || {}).forEach(function (k) { fd.append(k, fields[k]); });
+    Array.prototype.forEach.call(files, function (f) { fd.append("files[]", f, f.name); });
+    return fetch(API + path, { method: "POST", body: fd }).then(function (r) { return r.json(); });
+  }
+  function fileNames(inp, box) {
+    var fs = inp.files || [];
+    box.textContent = fs.length ? Array.prototype.map.call(fs, function (f) { return "📎 " + f.name; }).join("\n") : "";
+    box.classList.toggle("hidden", !fs.length);
+  }
+  $("msg-file").onchange = function () { fileNames(this, $("msg-files")); err("msg-error", ""); };
   $("msg-send").onclick = function () {
     var t = $("msg-text").value.trim(); err("msg-error", "");
-    if (!t) { err("msg-error", "Напишите сообщение."); return; }
+    var fs = $("msg-file").files || [];
+    if (!t && !fs.length) { err("msg-error", "Напишите сообщение или прикрепите файл."); return; }
     var b = $("msg-send"); b.disabled = true; b.textContent = "⏳";
-    post("msg", { text: t, order_id: MSG.order }).then(function (r) {
+    var go = fs.length ? upload("msgfile", { text: t, order_id: MSG.order }, fs) : post("msg", { text: t, order_id: MSG.order });
+    go.then(function (r) {
       b.disabled = false; b.textContent = "Отправить";
       if (!r.ok) { err("msg-error", r.error || "Не получилось. Попробуйте ещё раз."); return; }
-      $("msg-text").value = ""; loadMsgs();
+      $("msg-text").value = ""; $("msg-file").value = ""; fileNames($("msg-file"), $("msg-files"));
+      if (r.skipped && r.skipped.length) err("msg-error", "Не приняты (не тот формат или больше 25 МБ): " + r.skipped.join(", "));
+      loadMsgs();
     }).catch(function () { b.disabled = false; b.textContent = "Отправить"; err("msg-error", "Нет связи с сервером. Попробуйте ещё раз."); });
   };
   $("msg-back").onclick = function () { show(MSG.back || "s-svc"); };
