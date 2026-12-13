@@ -96,6 +96,37 @@
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { ev("hide"); evFlush(); } else ev("show"); });
   window.addEventListener("pagehide", evFlush);
   function openLink(url) { try { if (TG) { TG.openLink(url); return; } if (MX) { MX.openLink(url); return; } } catch (e) {} window.open(url, "_blank"); }
+  var toastT = null;
+  function toast(text) {
+    var t = $("toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
+    t.textContent = text; t.classList.remove("hidden"); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.add("hidden"); }, 7000);
+  }
+  // Скачать файл в телефон (14.12.2026, по сбою у «Выписок ЕГРН»): MAX — только своим методом downloadFile, обычная ссылка там
+  // «не поддерживается» (dev.max.ru/docs/webapps/bridge); Telegram — таким же с версии 8.0. Метода нет — ссылкой, как раньше.
+  // view — та же страница для просмотра: если MAX скачать не дал, открываем файл в браузере, там его можно сохранить.
+  function saveFile(url, name, view) {
+    var ok = "Скачиваем. Файл будет в загрузках телефона.", no = "Скачивание отменено.";
+    try {
+      if (TG && TG.downloadFile && TG.isVersionAtLeast && TG.isVersionAtLeast("8.0")) {
+        TG.downloadFile({ url: url, file_name: name }, function (y) { ev("dl", y ? "скачивание началось" : "скачивание отменено"); toast(y ? ok : no); });
+        return;
+      }
+      if (MX && MX.downloadFile) {
+        toast("Скачиваем файл…");
+        Promise.resolve(MX.downloadFile(url, name)).then(function (r) {
+          var c = r && r.status === "cancelled"; ev("dl", c ? "скачивание отменено" : "скачивание началось"); toast(c ? no : ok);
+        }, function (e) {
+          var code = String((e && e.error && e.error.code) || e || "");
+          ev("error", "Файл не скачался: " + code);
+          if (/timeout/.test(code)) { toast(view ? "Если файла нет в загрузках, откройте его — с экрана его можно сохранить." : "Если файла нет в загрузках, нажмите ещё раз или напишите нам."); return; }
+          toast("Скачать не получилось — открываем файл в браузере, там его можно сохранить."); openLink(view || url);
+        });
+        return;
+      }
+    } catch (e) {}
+    if ((TG || MX) && view) { toast("Открываем файл в браузере, там его можно сохранить."); openLink(view); return; }
+    openLink(url);
+  }
   function writeUs() { openMsgs(""); }  // вопросы — только в приложении (указание Сергея 09.12.2026)
   function renderMy(list) {
     var box = $("my-list"); box.innerHTML = "";
@@ -169,10 +200,8 @@
       $("chek-title").textContent = "Кассовый чек";
       $("chek-hint").textContent = r.caption || "";
       $("chek-img").src = r.png ? "data:image/png;base64," + r.png : "";
-      $("chek-dl").onclick = function () {
-        try { if (TG && TG.downloadFile) { TG.downloadFile({ url: r.pdf_url, file_name: r.file_name }); return; } } catch (e) {}
-        openLink(r.pdf_url);
-      };
+      $("chek-open").onclick = function () { openLink(r.open_url || r.pdf_url); };
+      $("chek-dl").onclick = function () { saveFile(r.pdf_url, r.file_name, r.open_url); };
       $("chek-sheet").classList.remove("hidden"); ev("click", "Копия чека " + o.id);
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; } alert("Нет связи с сервером. Попробуйте ещё раз."); });
   }
@@ -964,11 +993,14 @@
   }
   // вложение к сообщению (задание KATE 10.12.2026): фото, скан, PDF — уходит вместе с текстом
   function attEl(m) {
-    var a;
+    var a, view = m.file_view !== false, box = document.createElement("div"), dl = document.createElement("a");
     if (m.file_img) { a = document.createElement("img"); a.className = "att"; a.src = m.file_url; a.alt = m.file_name || "фото"; a.loading = "lazy"; }
     else { a = document.createElement("a"); a.className = "att"; a.textContent = "📎 " + (m.file_name || "файл"); a.href = m.file_url; }
-    a.onclick = function (e) { e.preventDefault(); openLink(m.file_url); };
-    return a;
+    function save(e) { e.preventDefault(); saveFile(m.file_dl || m.file_url, m.file_save || m.file_name || "file", view ? m.file_url : ""); }
+    a.onclick = view ? function (e) { e.preventDefault(); openLink(m.file_url); } : save;  // Word, DWG, архив телефон не покажет — сразу скачиваем
+    dl.className = "att-dl"; dl.textContent = "📥 Скачать"; dl.href = m.file_dl || m.file_url; dl.onclick = save;
+    box.appendChild(a); box.appendChild(dl);
+    return box;
   }
   function upload(path, fields, files) {
     var fd = new FormData(); var a = auth({});

@@ -237,3 +237,6 @@ button.wide{width:100%;margin:6px 0 2px;padding:13px}
 #msg-files,.att-names{margin:6px 0 0;font-size:0.875rem;overflow-wrap:anywhere;white-space:pre-line}
 .msg img.att{display:block;max-width:100%;max-height:260px;margin:2px 0 4px;border-radius:10px;cursor:pointer;background:var(--chip)}
 .msg a.att{display:inline-block;margin:2px 0 4px;color:var(--blue);font-weight:600;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}
+/* скачивание файлов (14.12.2026): ссылка под вложением и короткая подсказка внизу экрана */
+.att-dl{display:block;width:fit-content;margin:2px 0 4px;padding:4px 0;color:var(--blue);font-size:.875rem;font-weight:600;text-decoration:none;cursor:pointer}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;max-width:528px;margin:0 auto;padding:12px 14px;border-radius:12px;background:#182026;color:#fff;font-size:.9375rem;text-align:center}
