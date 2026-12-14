@@ -237,6 +237,15 @@ button.wide{width:100%;margin:6px 0 2px;padding:13px}
 #msg-files,.att-names{margin:6px 0 0;font-size:0.875rem;overflow-wrap:anywhere;white-space:pre-line}
 .msg img.att{display:block;max-width:100%;max-height:260px;margin:2px 0 4px;border-radius:10px;cursor:pointer;background:var(--chip)}
 .msg a.att{display:inline-block;margin:2px 0 4px;color:var(--blue);font-weight:600;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}
-/* скачивание файлов (14.12.2026): ссылка под вложением и короткая подсказка внизу экрана */
-.att-dl{display:block;width:fit-content;margin:2px 0 4px;padding:4px 0;color:var(--blue);font-size:.875rem;font-weight:600;text-decoration:none;cursor:pointer}
+/* файл клиенту: вложение, показ страницами, скачивание (14.12.2026) */
+.msg button.att{display:block;margin:2px 0 4px;padding:4px 0;border:0;background:none;color:var(--blue);font:inherit;font-weight:600;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.att-row{display:flex;flex-wrap:wrap;gap:0 16px}
+.att-dl{padding:6px 0;border:0;background:none;color:var(--blue);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.dlnote{margin:4px 0 6px;padding:9px 11px;border-radius:11px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:.875rem;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.dlnote.good{border-color:var(--okline)}.dlnote.bad{border-color:var(--err)}
+.dlnote button.link{display:block;margin:6px 0 0;padding:4px 0;border:0;background:none;color:var(--blue);font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.wsheet .doc{overflow:auto;padding:0 12px 10px}
+.doc img{display:block;width:100%;height:auto;min-height:120px;margin:0 0 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.doc.big img{width:240%;max-width:none}
+.wsheet .bottom.col button{flex:0 0 auto}.doc-row{display:flex;gap:8px}.wsheet .bottom .doc-row button{flex:1;padding:12px 4px;font-size:.9rem}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;max-width:528px;margin:0 auto;padding:12px 14px;border-radius:12px;background:#182026;color:#fff;font-size:.9375rem;text-align:center}

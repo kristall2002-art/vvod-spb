@@ -67,7 +67,7 @@
                  o.project_date ? "📅 Согласован " + K.ruDate(o.project_date) + (o.works_end ? ", работы окончены " + K.ruDate(o.works_end) : "") : "", o.phone ? "📞 " + o.phone : "", o.email ? "✉️ " + o.email : "",
                  "👤 " + (o.user_name || "") + (o.username ? " @" + o.username : "") + " · " + o.created_ru, o.photos ? "📎 файлов: " + o.photos : "",
                  o.dlv_how ? "📦 " + o.dlv_how + " — пункт или адрес: " + (o.delivery_address || "") : "", o.dlv_how && o.dlv_phone ? ((o.delivery_method || "ozon") === "ozon" ? "📞 Кабинет Ozon: " : "📞 Кабинет Яндекса: ") + o.dlv_phone : "",
-                 o.track ? "🔢 Трек: " + o.track : "", o.note ? "📝 " + o.note : ""]
+                 o.track ? "🔢 Трек: " + o.track : "", (o.files_log || []).join("\n"), o.note ? "📝 " + o.note : ""]
                 .filter(Boolean).join("\n");
       c.appendChild(el("div", "sub", sub));
       var acts = el("div", "acts");
