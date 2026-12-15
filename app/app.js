@@ -217,7 +217,7 @@
       if (o.delivery) { var dl = document.createElement("small"); dl.className = "dl"; dl.textContent = "📦 Доставка: " + o.delivery; d.appendChild(dl); }
       if (o.dlv_stage === "shipped" || o.dlv_stage === "delivered") {  // передан в доставку: трек и «Отследить» (задание KATE 09.12.2026)
         var sh = document.createElement("small"); sh.className = "dl";
-        sh.textContent = (o.dlv_stage === "shipped" ? "🚚 В пути" : "✅ Вручено") + (o.track && o.track.indexOf("http") !== 0 ? " · трек " + o.track : "");
+        sh.textContent = o.dlv_text || (o.dlv_stage === "shipped" ? "🚚 В пути" : "✅ Вручено") + (o.track && o.track.indexOf("http") !== 0 ? " · трек " + o.track : "");
         d.appendChild(sh);
         if (o.track_url && o.dlv_stage === "shipped") {
           var tr = document.createElement("div"); tr.className = "myact";

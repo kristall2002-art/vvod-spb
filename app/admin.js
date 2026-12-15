@@ -67,7 +67,7 @@
                  o.project_date ? "📅 Согласован " + K.ruDate(o.project_date) + (o.works_end ? ", работы окончены " + K.ruDate(o.works_end) : "") : "", o.phone ? "📞 " + o.phone : "", o.email ? "✉️ " + o.email : "",
                  "👤 " + (o.user_name || "") + (o.username ? " @" + o.username : "") + " · " + o.created_ru, o.photos ? "📎 файлов: " + o.photos : "",
                  o.dlv_how ? "📦 " + o.dlv_how + " — пункт или адрес: " + (o.delivery_address || "") : "", o.dlv_how && o.dlv_phone ? ((o.delivery_method || "ozon") === "ozon" ? "📞 Кабинет Ozon: " : "📞 Кабинет Яндекса: ") + o.dlv_phone : "",
-                 o.track ? "🔢 Трек: " + o.track : "", (o.files_log || []).join("\n"), o.note ? "📝 " + o.note : ""]
+                 o.track ? "🚚 Трек или срок: " + o.track : "", (o.files_log || []).join("\n"), o.note ? "📝 " + o.note : ""]
                 .filter(Boolean).join("\n");
       c.appendChild(el("div", "sub", sub));
       var acts = el("div", "acts");
@@ -77,7 +77,7 @@
       if (work && o.paper) {  // пакет и техпаспорт: «Документы готовы» → адрес от клиента → «Передан в доставку» → «Вручено»
         var nx = { "": ["ready", "📦 Документы готовы"], to_ship: ["shipped", "🚚 Передан в доставку"], shipped: ["delivered", "✅ Вручено"] }[o.dlv_stage || ""];
         if (nx) { var bd = el("button", "pri", nx[1]); bd.onclick = function () { toggleBox(c, nx[0], o); }; acts.appendChild(bd); }
-        if (o.dlv_stage === "shipped") { var bt = el("button", "", "Изменить трек"); bt.onclick = function () { toggleBox(c, "shipped", o); }; acts.appendChild(bt); }
+        if (o.dlv_stage === "shipped") { var bt = el("button", "", "Изменить трек или срок"); bt.onclick = function () { toggleBox(c, "shipped", o); }; acts.appendChild(bt); }
       } else if (work) { var b3 = el("button", "", "Готово"); b3.onclick = function () { toggleBox(c, "done", o); }; acts.appendChild(b3); }
       if (o.user_id) {  // переписка с клиентом: прочитать и ответить (задание KATE 10.12.2026)
         var b4 = el("button", o.msg_unread ? "hasnew" : "", "💬 Переписка" + (o.msg_unread ? " · новых " + o.msg_unread : ""));
@@ -88,7 +88,7 @@
       c.appendChild(acts); box.appendChild(c);
     });
   }
-  var HINT = { shipped: "Трек-номер или ссылка для отслеживания", delivered: "Что написать клиенту (по желанию)", move: "Сообщение клиенту к переносу (по желанию)", done: "Что написать клиенту (по желанию)", message: "Сообщение клиенту", note: "Заметка для себя", cancel: "Что написать клиенту об отмене (по желанию)" };
+  var HINT = { shipped: "Срок («ожидается 17 декабря»), трек-номер или ссылка. Код с наклейки Ozon (ii…) не нужен: клиент по нему не отследит", delivered: "Что написать клиенту (по желанию)", move: "Сообщение клиенту к переносу (по желанию)", done: "Что написать клиенту (по желанию)", message: "Сообщение клиенту", note: "Заметка для себя", cancel: "Что написать клиенту об отмене (по желанию)" };
   function toggleBox(card, kind, o) {
     var old = card.querySelector(".reply"); if (old) { old.remove(); if (old.dataset.k === kind) return; }
     var r = el("div", "reply"); r.dataset.k = kind;
