@@ -38,7 +38,7 @@
     return K.post("admin/act", body).then(function (r) {
       if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t; }
       said(r.ok ? r.said : [r.error || "Не получилось."], !r.ok);
-      if (r.ok) load();
+      if (r.ok) { load(); setTimeout(function () { if (!document.querySelector("#t-orders .reply")) load(); }, 9000); }  // через 9 с видно, дошло ли уведомление
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t; } said(["Нет связи с сервером."], true); });
   }
 
@@ -70,6 +70,7 @@
                  o.track ? "🚚 Трек или срок: " + o.track : "", (o.files_log || []).join("\n"), o.note ? "📝 " + o.note : ""]
                 .filter(Boolean).join("\n");
       c.appendChild(el("div", "sub", sub));
+      (o.nfy || []).forEach(function (t) { c.appendChild(el("div", "nfy" + (t.indexOf("⚠️") === 0 ? " bad" : ""), t)); });  // знает ли клиент о готовности и об ответе (KATE 16.12.2026)
       var acts = el("div", "acts");
       if (o.status === "paid" && o.visit_date) { var b1 = el("button", "pri", "Подтвердить выезд"); b1.onclick = function () { act({ order_id: o.id, action: "confirm" }, b1); }; acts.appendChild(b1); }
       if (["paid", "scheduled"].indexOf(o.status) >= 0 && o.visit_date) { var b2 = el("button", "", "Перенести"); b2.onclick = function () { toggleBox(c, "move", o); }; acts.appendChild(b2); }
@@ -96,6 +97,8 @@
     if (kind === "ready") r.appendChild(el("p", "muted", o.test && !o.paid_via ? "Тестовый заказ: отметится «ждёт адреса», сообщение никому не уйдёт."
       : "Клиенту в чат уйдёт уведомление: «Документы для ввода в эксплуатацию " + (o.obj_ref || (o.address ? "по адресу " + o.address + " (заказ " + o.id + ")" : "по заказу " + o.id)) + " готовы. Оформите доставку в приложении» — с кнопкой «Открыть приложение». В приложении у заказа появится «Оформить доставку»: Ozon или Яндекс, адрес и телефон."));
     else r.appendChild(ta);
+    if (kind === "done" && !(o.test && !o.paid_via)) r.appendChild(el("p", "muted", (o.no_file ? "⚠️ Файла по заказу в «Переписке» ещё нет: сначала пришлите его клиенту. " : "")
+      + "Клиенту уйдёт одно уведомление «готов» с кнопкой приложения; если о файле он уже узнал, второго не будет."));
     var row = el("div", "row"), sd, ss;
     if (kind === "move") {
       sd = el("select"); (D.days || []).forEach(function (d) { var op = el("option", "", K.ruDate(d)); op.value = d; if (d === o.visit_date) op.selected = true; sd.appendChild(op); }); row.appendChild(sd);
@@ -151,7 +154,7 @@
       var d = el("div", "msg " + (m.who === "a" ? "out" : "in"));
       if (m.file_url && K.attEl) d.appendChild(K.attEl(m));  // вложение: фото видно сразу, нажать — откроется целиком
       if (m.text) d.appendChild(el("div", "", m.text));
-      d.appendChild(el("small", "", (m.who === "a" ? "Мы" + (m.seen ? " · прочитано" : "") : "Клиент" + (m.src === "chat" ? " · из чата бота" : "")) + " · " + m.ts + (m.order_id ? " · " + m.order_id : "")));
+      d.appendChild(el("small", "", (m.who === "a" ? "Мы" + (m.seen ? " · прочитано" : "") : "Клиент" + (m.src === "chat" ? " · из чата бота" : "")) + " · " + m.ts + (m.order_id ? " · " + m.order_id : "") + (m.nfy && !m.seen ? " · " + m.nfy : "")));
       ms.appendChild(d);
     });
     box.appendChild(ms);
@@ -173,7 +176,8 @@
       }).catch(function () { go.disabled = false; go.textContent = "Отправить"; said(["Нет связи с сервером."], true); });
     };
     row.appendChild(go); r.appendChild(row); box.appendChild(r);
-    r.appendChild(el("p", "muted", "Ответ появится у клиента в приложении, в чат ему придёт уведомление с кнопкой «Открыть приложение»."));
+    r.appendChild(el("p", t.no_chat ? "nfy bad" : "muted", t.no_chat ? "⚠️ Чата с ботом у клиента нет: ответ он увидит, только если сам откроет приложение."
+      : "Ответ появится у клиента в приложении, в чат ему придёт уведомление с кнопкой «Открыть приложение»."));
     if (first) ms.lastChild && ms.lastChild.scrollIntoView({ block: "end" });
   }
   function renderWeek() {
