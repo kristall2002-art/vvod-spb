@@ -262,8 +262,14 @@
     S.order = o.id; S.passDone = !!o.pass_given; S.passFrom = "";
     if (e.services && e.services.length) { S.picked = e.services.slice(); renderSvc(); updSvc(); }
     Object.keys(DRAFT).forEach(function (k) { if (e[k] !== undefined) $(DRAFT[k]).value = e[k]; });
+    if (e.phone) { S.phone = e.phone; renderPhone(); }
+    var free = e.visit_date && S.days.indexOf(e.visit_date) >= 0;  // выбранное окно выезда; день прошёл — выбрать заново
+    S.own = { date: e.visit_date || "", slot: o.status === "pending" ? e.visit_slot : "" };
+    if (free && !ownSlot(e.visit_date, e.visit_slot) && (S.busy[e.visit_date] || []).indexOf(e.visit_slot) >= 0) free = false;
+    S.date = free ? e.visit_date : ""; S.slot = free ? e.visit_slot : "";
     periodShow(); if (needsPass()) passStep(); else goObj();
   }
+  function ownSlot(d, s) { return !!(S.own && S.own.date === d && S.own.slot && S.own.slot === s); }  // занято самим этим заказом
   function getReceipt(o, btn) {  // копия чека — прямо здесь, картинкой, и «Скачать PDF» (слово Сергея 07.12.2026)
     if (btn) { btn.disabled = true; btn.textContent = "⏳ Готовим чек…"; }
     post("receipt", { order_id: o.id }).then(function (r) {
@@ -607,6 +613,7 @@
     if (!ph) { err("phone-err", phoneTyped() ? "Не похоже на номер. Например: 8\u00a0921\u00a0123\u201145\u201167 или 123\u201145\u201167" : "Впишите номер телефона."); return; }
     err("phone-err", ""); S.phone = ph; renderPhone();
     if (AUTH) post("phone", { phone: ph }).catch(function () {});
+    saveDraft();
   }
   function pollPhone(n) {
     post("whoami", {}).then(function (r) {
@@ -688,7 +695,7 @@
   // «Начать оформление» — всегда новый заказ (Сергей 04.12.2026: у клиента может быть несколько заказов и адресов); брошенный до
   // сохранения черновик продолжаем. Сохранённые и неоплаченные — в «Ваших заказах», кнопка «Продолжить».
   $("to-obj").onclick = function () {
-    S.order = S.draftOrder || ""; S.passDone = !!S.draftPass;
+    S.order = S.draftOrder || ""; S.passDone = !!S.draftPass; S.own = null;
     if (!S.order) {  // новый заказ: фото согласованного листа было к прошлому заказу — пометку «по листу» не переносим
       if ($("project_code").value === PH_MARK.title) $("project_code").value = "";
       if ($("addr").value === PH_MARK.title) $("addr").value = "";
@@ -732,7 +739,7 @@
     if (needsVisit() && !S.phone) { err("obj-error", "Для выезда инженера нужен телефон — поделитесь им кнопкой вверху или впишите номер."); return; }  // телефон — только для переобмера (Сергей 04.12.2026)
     // адрес, шифр, фирма, даты — по желанию и без сверки дат: «что впишут, то впишут» (слово Сергея 04.12.2026)
     saveDraft();
-    if (needsVisit()) { renderCal(); show("s-visit"); } else { summary(); show("s-pay"); }
+    if (needsVisit()) { renderCal(); renderSlots(); updVisit(); show("s-visit"); } else { summary(); show("s-pay"); }
   };
 
   // --- 3. день выезда ---
@@ -766,7 +773,7 @@
     if (!S.date) return;
     S.slots.forEach(function (s) {
       var b = document.createElement("button"); b.type = "button"; b.textContent = s;
-      b.disabled = (S.busy[S.date] || []).indexOf(s) >= 0; b.classList.toggle("on", s === S.slot);
+      b.disabled = (S.busy[S.date] || []).indexOf(s) >= 0 && !ownSlot(S.date, s); b.classList.toggle("on", s === S.slot);
       b.onclick = function () { S.slot = s; renderSlots(); updVisit(); };
       box.appendChild(b);
     });
@@ -1012,10 +1019,16 @@
   // --- узнаём вернувшегося клиента: вписанное хранится на сервере как черновик (задание KATE 04.12.2026) ---
   var DRAFT = { addr: "addr", project_code: "project_code", project_org: "project_org", project_date: "project_date", works_now: "works_now",
                 works_start: "works_start", works_end: "works_end", email: "email" }, draftTimer = null;
+  var typed = false;  // вписал и тут же закрыл приложение — сохранить, не дожидаясь паузы
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && typed) saveDraft(); });
   function saveDraft() {
     if (!AUTH) return;
-    clearTimeout(draftTimer);
+    clearTimeout(draftTimer); typed = false;
     var d = {}; Object.keys(DRAFT).forEach(function (k) { d[k] = $(DRAFT[k]).value.trim(); });
+    if (S.order) {  // продолжаем неоплаченный заказ: вписанное — сразу и в него, и в список на экране, чтобы «Продолжить» не вернуло старое
+      d.order_id = S.order; d.phone = S.phone;
+      MY.forEach(function (o) { if (o.id === S.order && o.edit) Object.keys(d).forEach(function (k) { if (k !== "order_id") o.edit[k] = d[k]; }); });
+    }
     post("draft", d).catch(function () {});
   }
   function fillDraft(d) {
@@ -1024,7 +1037,7 @@
     periodShow();
   }
   ["addr", "project_code", "project_org", "email"].forEach(function (id) {
-    $(id).addEventListener("input", function () { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 1200); });
+    $(id).addEventListener("input", function () { clearTimeout(draftTimer); typed = true; draftTimer = setTimeout(saveDraft, 1200); });
   });
 
   // --- «Также у нас» внизу главной (задание KATE 04.12.2026, слово Сергея): выписки ЕГРН — их канал, справки КГИОП — их бот;
