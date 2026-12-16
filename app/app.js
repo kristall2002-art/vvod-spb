@@ -274,12 +274,35 @@
       ev("click", "Копия чека " + o.id);
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; } alert("Нет связи с сервером. Попробуйте ещё раз."); });
   }
+  // ссылку на оплату даёт только сервер: он знает, жива ли прежняя и не оплачена ли она. ЮKassa молчит — пробуем сами ещё дважды (16.12.2026)
+  function askPay(r, left) {
+    if (r.ok || !r.retry || left <= 0) return Promise.resolve(r);
+    return new Promise(function (k) { setTimeout(k, 4000); }).then(function () { return post("pay", { order_id: r.order_id }); }).then(function (x) { return askPay(x, left - 1); });
+  }
+  function payLink(oid) { return post("pay", { order_id: oid }).then(function (r) { return askPay(r, 2); }); }
+  function paidAlready(oid) { S.order = oid; $("done-summary").textContent = "🧾 Заказ " + oid; doneButtons(false); show("s-done"); watch(true); }
+  function setPay(r) { S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; S.payAt = Date.now(); }
+  function payAgain(btn, card) {  // кнопки экрана «Оплата открыта»
+    var t = btn.textContent, oid = S.order; if (!oid) return;
+    btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
+    function back() { btn.disabled = false; btn.textContent = t; }
+    payLink(oid).then(function (r) {
+      back();
+      if (r.paid) { paidAlready(oid); return; }
+      if (!r.ok) { alert(r.error || "Не получилось. Попробуйте ещё раз."); return; }
+      setPay(r); doneButtons(true); openLink(card && S.cardUrl ? S.cardUrl : S.payUrl); watch();
+    }).catch(function () {
+      back(); var old = card ? S.cardUrl : S.payUrl;  // до нашего сервера не достучались: ссылка моложе 50 минут ещё жива
+      if (old && Date.now() - S.payAt < 3000000) openLink(old); else alert("Нет связи с сервером. Попробуйте ещё раз.");
+    });
+  }
   function payOrder(o, btn) {  // «Оплатить» прямо из «Ваших заказов»
     btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
-    post("pay", { order_id: o.id }).then(function (r) {
+    payLink(o.id).then(function (r) {
       btn.disabled = false; btn.textContent = "💳 Оплатить";
+      if (r.paid) { paidAlready(o.id); return; }
       if (!r.ok) { alert(r.error || "Не получилось. Попробуйте ещё раз."); return; }
-      S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; S.passDone = !!o.pass_given;
+      setPay(r); S.passDone = !!o.pass_given;
       $("done-icon").textContent = "💳"; $("done-title").textContent = "Оплата открыта";
       $("done-summary").textContent = "🧾 Заказ " + r.order_id + "\n" + o.services_ru.map(function (x) { return "• " + x; }).join("\n") + "\n💰 Итого: " + rub(r.price);
       if (r.test) { $("done-text").textContent = "Просмотр: оплата выключена."; doneButtons(false); show("s-done"); return; }
@@ -800,14 +823,16 @@
                     project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value, works_now: $("works_now").value === "1",
                     visit_date: needsVisit() ? S.date : null, visit_slot: needsVisit() ? S.slot : null, promo: promo,
                     pass_from: S.passFrom || "", later: later })
+    .then(function (r) { if (r.order_id) S.order = r.order_id; return askPay(r, 2); })
     .then(function (r) {
       b.disabled = false; summary(); $("pay-later").textContent = "📝 Сохранить, оплачу позже";
+      if (r.paid) { paidAlready(r.order_id); return; }
       if (!r.ok) {
         err("pay-error", r.error || "Не получилось. Попробуйте ещё раз.");
         if (r.busy) fetch(API + "config").then(function (x) { return x.json(); }).then(function (c) { S.busy = c.busy || {}; S.slot = ""; renderCal(); renderSlots(); updVisit(); show("s-visit"); });
         return;
       }
-      S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; doneButtons(true);
+      setPay(r); doneButtons(true);
       $("done-summary").textContent = "🧾 Заказ " + r.order_id + "\n" + picked().map(function (s) { return "• " + s.short + " — " + rub(s.price); }).join("\n") + "\n💰 Итого: " + rub(r.price);
       if (r.saved) {
         $("done-icon").textContent = "📝"; $("done-title").textContent = "Заказ сохранён";
@@ -830,14 +855,14 @@
       show("s-done");
     }).catch(function () { b.disabled = false; summary(); $("pay-later").textContent = "📝 Сохранить, оплачу позже"; err("pay-error", "Нет связи с сервером. Попробуйте ещё раз."); });
   }
-  $("pay-again").onclick = function () { if (S.payUrl) openLink(S.payUrl); };
+  $("pay-again").onclick = function () { payAgain($("pay-again"), false); };
   // «Вернуться в чат» — точно в чат с ботом «Ввода», а не туда, где Telegram был до приложения (задание KATE 04.12.2026)
   function toBot() {
     try { if (TG) { TG.openTelegramLink("https://t.me/" + (S.bot || "vvod_spb_bot")); TG.close(); return; } if (MX) { MX.openMaxLink(MAX_BOT); MX.close(); return; } } catch (e) {}
     window.open("https://t.me/" + (S.bot || "vvod_spb_bot"), "_blank");
   }
   $("close").onclick = function () { try { if (TG) { TG.close(); return; } if (MX) { MX.close(); return; } } catch (e) {} toBot(); };
-  $("pay-card").onclick = function () { if (S.cardUrl) openLink(S.cardUrl); };
+  $("pay-card").onclick = function () { payAgain($("pay-card"), true); };
   $("to-home").onclick = function () { clearInterval(timer); loadMy(); show("s-svc"); };
   function doneButtons(pay) { $("pay-again").classList.toggle("hidden", !pay || !S.payUrl); $("pay-card").classList.toggle("hidden", !pay || !S.cardUrl); }
   Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) { b.onclick = function () { show(b.getAttribute("data-back")); }; });
@@ -846,9 +871,10 @@
     S.cust = S.passFrom || (S.passDone ? S.order : S.cust); S.passFrom = ""; S.order = ""; S.passDone = false; S.draftOrder = ""; S.draftPass = false;
   }
   var timer = null;
-  function watch() {
+  function watch(now) {
     clearInterval(timer);
-    timer = setInterval(function () {
+    timer = setInterval(tick, 5000); if (now) tick();
+    function tick() {
       post("status", { order_id: S.order }).then(function (r) {
         if (r.ok && ["paid", "scheduled", "done"].indexOf(r.status) >= 0) {
           clearInterval(timer);
@@ -863,7 +889,7 @@
           doneButtons(false);
         }
       }).catch(function () {});
-    }, 5000);
+    }
   }
 
   window.VV = { post: post, show: show, openLink: openLink, INIT: INIT || TK, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate,
