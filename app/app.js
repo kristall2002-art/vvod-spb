@@ -1028,11 +1028,21 @@
       if (!r.ok) return; UNREAD = r.unread || 0; renderMy(r.orders);
       var dv = first && Q.get("dostavka");  // кнопка «Открыть приложение» под «Документы готовы» — сразу на доставку этого заказа
       if (dv) r.orders.forEach(function (o) { if (o.id === dv && (o.delivery_ask || o.dlv_stage === "to_ship")) openDlv(o); });
-      if (first && Q.get("msgs")) openMsgs("");
+      if (first && Q.get("msgs")) fromChat(r);
       var want = first && Q.get("pasport");  // кнопка «Вписать паспортные данные» под «Оплата получена» — сразу на форму
       if (want && r.orders.some(function (o) { return o.id === want && o.passport === "need"; })) openPass(want);
       var ch = first && Q.get("chek");  // кнопка «Получить копию чека» в боте — сразу чек этого заказа
       if (ch) getReceipt({ id: ch }, null);  // чужой или неоплаченный заказ сервер не отдаст
+    }).catch(function () {});
+  }
+  // кнопка под ответом бота (&msgs=1): «Сообщения» — только если там есть наш ответ, иначе человек остаётся на начале заказа (KATE 17.12.2026).
+  // Без заказа ответ должен быть новым: непрочитанным или последним в переписке — дописал «хочу заказать», значит, к заказу.
+  function fromChat(r) {
+    if (r.unread) { openMsgs(""); return; }
+    post("msgs", {}).then(function (m) {
+      var l = (m.ok && m.msgs) || [], last = l[l.length - 1];
+      var ours = r.orders.length ? l.some(function (x) { return x.who === "a"; }) : !!last && last.who === "a";
+      if (ours && !$("s-svc").classList.contains("hidden")) openMsgs("");  // уже начал оформлять — не уводим
     }).catch(function () {});
   }
   // --- сообщения: переписка с нами прямо в приложении (указание Сергея 09.12.2026) ---
