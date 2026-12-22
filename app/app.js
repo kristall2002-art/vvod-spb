@@ -877,26 +877,30 @@
   function orderClosed() {  // заказ оплачен или сохранён: следующий — новый, паспорт можно взять из этого
     S.cust = S.passFrom || (S.passDone ? S.order : S.cust); S.passFrom = ""; S.order = ""; S.passDone = false; S.draftOrder = ""; S.draftPass = false;
   }
+  // статус оплаты — раз в 25 с и только пока открыт экран оплаты; вернулся из банка — спрашиваем сразу (было каждые 5 с; KATE 22.12.2026, разгрузка хостинга)
   var timer = null;
+  document.addEventListener("visibilitychange", function () { if (timer && document.visibilityState === "visible") watchTick(); });
   function watch(now) {
     clearInterval(timer);
-    timer = setInterval(tick, 5000); if (now) tick();
-    function tick() {
+    timer = setInterval(watchTick, 25000); if (now) watchTick();
+  }
+  function watchTick() {
+      if ($("s-done").classList.contains("hidden")) { clearInterval(timer); timer = null; return; }
+      if (document.visibilityState === "hidden") return;
       post("status", { order_id: S.order }).then(function (r) {
         if (r.ok && ["paid", "scheduled", "done"].indexOf(r.status) >= 0) {
-          clearInterval(timer);
+          clearInterval(timer); timer = null;
           $("done-icon").textContent = "✅"; $("done-title").textContent = "Оплата получена";
           $("done-text").textContent = "Заказ в работе. " + (needsProject() ? "Пакет готовим 3 дня — сколько осталось, видно в «Ваших заказах». " : "")
             + (needsVisit() ? "Специалист позвонит накануне выезда. " : "") + "Когда документы будут готовы, здесь у заказа появится «Оформить доставку», а в чат придёт уведомление.";
           doneButtons(false); orderClosed();
         } else if (r.ok && r.status === "cancelled") {
-          clearInterval(timer);
+          clearInterval(timer); timer = null;
           $("done-icon").textContent = "⌛"; $("done-title").textContent = "Ссылка на оплату истекла";
           $("done-text").textContent = "Деньги не списаны. Заказ сохранён: оплатить можно кнопкой в чате с ботом.";
           doneButtons(false);
         }
       }).catch(function () {});
-    }
   }
 
   window.VV = { post: post, show: show, openLink: openLink, INIT: INIT || TK, PREVIEW: PREVIEW, rub: rub, ruDate: ruDate,
