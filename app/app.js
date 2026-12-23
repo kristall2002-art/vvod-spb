@@ -115,7 +115,19 @@
   function press(what, f) { if (AUTH && f) post("fpress", { what: what, ref: f.ref, plat: PLAT }).catch(function () {}); }
   function saveFile(f, n) {
     var t0 = Date.now(), place = PLAT === "ios" ? "Он сохранён в телефоне, ищите его в приложении «Файлы»" : MOB ? "Он в «Загрузках» телефона" : "Он в папке «Загрузки»";
-    var done = function () { note(n, "✅ <b>Файл скачан.</b> " + place + ":<br><b>" + esc(f.name) + "</b>", "good"); };
+    // где искать — по телефону; тот же файл второй раз за 15 минут — первый, похоже, не нашли: подсказка крупнее и с выходами (KATE 23.12.2026)
+    var how = PLAT === "ios" ? "Откройте приложение «Файлы» и найдите файл по названию." : MOB ? "Откройте приложение «Файлы» или «Мои файлы» → «Загрузки»." : "";
+    var key = "dl:" + f.ref, prev = 0;
+    try { prev = +localStorage.getItem(key) || 0; } catch (e) {}
+    var again = prev && t0 - prev < 15 * 60000;
+    var done = function () {
+      try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+      var name = ":<br><b>" + esc(f.name) + "</b>" + (how ? "<br>" + how : "");
+      if (!again) { note(n, "✅ <b>Файл скачан.</b> " + place + name, "good"); return; }
+      note(n, "📂 <b>Этот файл вы уже скачивали.</b> " + place + name
+        + (f.view ? "<br>Прочитать его можно и здесь" + (DOC === f ? ", на этом экране." : " — нажмите на него выше.") : "")
+        + (f.chat ? (f.view ? " Или нажмите" : "<br>Не нашли? Нажмите") + " «Прислать в чат»." : ""), "loud");
+    };
     var fail = function () { press("fail", f); ev("error", "Файл не скачался"); note(n, "Телефон не скачал файл. " + (f.view ? "Откройте его здесь" + (f.adm ? "." : " или нажмите «Прислать в чат».") : f.adm ? "Попробуйте ещё раз." : "Нажмите «Прислать в чат»."), "bad"); };
     var wait = function (left) {  // «скачан» пишем, когда сервер отдал файл
       post("fstate", { ref: f.ref }).then(function (d) {
@@ -275,7 +287,7 @@
     post("receipt", { order_id: o.id }).then(function (r) {
       if (btn) { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; }
       if (!r.ok) { alert(r.error || "Не получилось. Попробуйте ещё раз."); return; }
-      viewDoc({ ref: "chek." + o.id, url: r.pdf_url, name: r.file_name, view: true, adm: /[?&]a=1/.test(r.pdf_url) }, "Кассовый чек", r.caption,
+      viewDoc({ ref: "chek." + o.id, url: r.pdf_url, name: r.file_name, view: true, adm: /[?&]a=1/.test(r.pdf_url), chat: !/[?&]a=1/.test(r.pdf_url) }, "Кассовый чек", r.caption,
               r.png ? ["data:image/png;base64," + r.png] : null);
       ev("click", "Копия чека " + o.id);
     }).catch(function () { if (btn) { btn.disabled = false; btn.textContent = "🧾 Получить копию чека"; } alert("Нет связи с сервером. Попробуйте ещё раз."); });
@@ -1115,7 +1127,7 @@
   // вложение к сообщению (задание KATE 10.12.2026): фото, скан, PDF — уходит вместе с текстом
   function attEl(m, adm) {  // нажать на имя или фото — на экране; Word, DWG, архив телефон не покажет — сразу скачиваем
     var box = document.createElement("div"), row = document.createElement("div"), n = document.createElement("div"), a;
-    var f = { ref: "m" + m.id, url: m.file_dl || m.file_url, name: m.file_save || m.file_name || "file", view: m.file_view !== false, adm: !!adm };
+    var f = { ref: "m" + m.id, url: m.file_dl || m.file_url, name: m.file_save || m.file_name || "file", view: m.file_view !== false, adm: !!adm, chat: !adm && m.who === "a" };
     var btn = function (cls, text, fn) { var b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.onclick = fn; return b; };
     var open = function () { if (f.view) viewDoc(f, m.file_name || "Файл"); else saveFile(f, n); };
     if (m.file_img) { a = document.createElement("img"); a.className = "att"; a.src = m.file_url; a.alt = m.file_name || "фото"; a.loading = "lazy"; a.onclick = open; }
