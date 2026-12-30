@@ -146,8 +146,8 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   </div>
   <p class="muted small">Нажимая «Оплатить», вы принимаете <a href="#" id="offer">договор оферты и политику персональных данных</a>.</p>
   <div id="pay-error" class="status err hidden"></div>
-  <button class="ghost wide" id="pay-iphone" type="button">📱 Оплатить с iPhone</button>
-  <p class="muted small">С iPhone нажмите «Оплатить с iPhone» — оплата откроется в Safari.</p>
+  <button class="ghost wide" id="pay-iphone" type="button">🌐 Оплатить в браузере</button>
+  <p class="muted small">С iPhone или если страница оплаты не открывается, нажмите «Оплатить в браузере».</p>
   <button class="ghost wide" id="pay-later" type="button">📝 Сохранить, оплачу позже</button>
   <p class="muted small">Заказ останется в «Ваших заказах» со всем вписанным — дописать и оплатить можно потом. В работу берём после оплаты.</p>
   <div class="spacer"></div>
@@ -166,10 +166,10 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="summary" id="done-summary"></div>
   <div class="spacer"></div>
   <div class="bottom col">
-    <p class="muted small hidden" id="iphone-line" style="margin:0;text-align:center">С iPhone нажмите «Оплатить с iPhone» — оплата откроется в Safari.</p>
+    <p class="muted small hidden" id="iphone-line" style="margin:0;text-align:center">С iPhone или если страница оплаты не открывается, нажмите «Оплатить в браузере».</p>
     <button class="main pay" id="pay-again">⚡ Оплатить по СБП — QR-код или банк</button>
     <button class="ghost" id="pay-card">💳 Оплатить картой</button>
-    <button class="ghost" id="done-iphone">📱 Оплатить с iPhone</button>
+    <button class="ghost" id="done-iphone">🌐 Оплатить в браузере</button>
     <button class="ghost" id="to-home">📋 К моим заказам</button>
     <button class="ghost" id="close">Закрыть приложение</button>
   </div>
@@ -292,7 +292,7 @@ var d=c==='d'||(c!=='l'&&sys()),r=document.documentElement;if(d)r.className+=' d
   <div class="spacer"></div>
 </section>
 </main>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 <script src="admin.js?v=14"></script>
 </body>
 </html>

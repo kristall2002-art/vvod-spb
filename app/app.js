@@ -264,7 +264,7 @@
         row.lastChild.onclick = function () { payOrder(o, row.lastChild); };
         d.appendChild(row);
         var ip = document.createElement("div"); ip.className = "myact";
-        ip.innerHTML = '<button type="button" class="ghost">📱 Оплатить с iPhone</button>';
+        ip.innerHTML = '<button type="button" class="ghost">🌐 Оплатить в браузере</button>';
         ip.firstChild.onclick = function () { payOrder(o, ip.firstChild, true); };
         d.appendChild(ip);
       }
@@ -303,12 +303,12 @@
   }
   function payLink(oid) { return post("pay", { order_id: oid }).then(function (r) { return askPay(r, 2); }); }
   function openedText(iphone) {
-    return (iphone && S.iphoneUrl ? "Открываем оплату в Safari: картой, SberPay или по СБП." : "Открыли оплату по СБП: на компьютере там QR-код, на телефоне — выбор банка. Картой — кнопка ниже.")
+    return (iphone && S.iphoneUrl ? "Открываем оплату в браузере: картой, SberPay или по СБП." : "Открыли оплату по СБП: на компьютере там QR-код, на телефоне — выбор банка. Картой — кнопка ниже.")
       + " После оплаты вернётесь сюда сами, оплата подтвердится в течение минуты. Ссылка действует 1 час.";
   }
   function paidAlready(oid) { S.order = oid; $("done-summary").textContent = "🧾 Заказ " + oid; doneButtons(false); show("s-done"); watch(true); }
   function setPay(r) { S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; S.iphoneUrl = r.iphone_url || ""; S.payAt = Date.now(); }
-  // «Оплатить с iPhone»: страница перехода открывает оплату в Safari — во встроенном окне страница ЮKassa на iPhone бывает белой (KATE 30.12.2026)
+  // «Оплатить в браузере»: страница перехода открывает оплату в браузере телефона — во встроенном окне страница ЮKassa бывает белой (iPhone, Android; KATE ec29e237, 30.12.2026)
   function payHref(kind) { return (kind === "iphone" && S.iphoneUrl) || (kind && S.cardUrl) || S.payUrl; }
   function payAgain(btn, kind) {  // кнопки экрана «Оплата открыта»
     var t = btn.textContent, oid = S.order; if (!oid) return;
