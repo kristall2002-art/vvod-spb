@@ -263,6 +263,10 @@
         row.firstChild.onclick = function () { resumeOrder(o); };
         row.lastChild.onclick = function () { payOrder(o, row.lastChild); };
         d.appendChild(row);
+        var ip = document.createElement("div"); ip.className = "myact";
+        ip.innerHTML = '<button type="button" class="ghost">📱 Оплатить с iPhone</button>';
+        ip.firstChild.onclick = function () { payOrder(o, ip.firstChild, true); };
+        d.appendChild(ip);
       }
       box.appendChild(d);
     });
@@ -298,9 +302,15 @@
     return new Promise(function (k) { setTimeout(k, 4000); }).then(function () { return post("pay", { order_id: r.order_id }); }).then(function (x) { return askPay(x, left - 1); });
   }
   function payLink(oid) { return post("pay", { order_id: oid }).then(function (r) { return askPay(r, 2); }); }
+  function openedText(iphone) {
+    return (iphone && S.iphoneUrl ? "Открываем оплату в Safari: картой, SberPay или по СБП." : "Открыли оплату по СБП: на компьютере там QR-код, на телефоне — выбор банка. Картой — кнопка ниже.")
+      + " После оплаты вернётесь сюда сами, оплата подтвердится в течение минуты. Ссылка действует 1 час.";
+  }
   function paidAlready(oid) { S.order = oid; $("done-summary").textContent = "🧾 Заказ " + oid; doneButtons(false); show("s-done"); watch(true); }
-  function setPay(r) { S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; S.payAt = Date.now(); }
-  function payAgain(btn, card) {  // кнопки экрана «Оплата открыта»
+  function setPay(r) { S.order = r.order_id; S.payUrl = r.pay_url || ""; S.cardUrl = r.card_url || ""; S.iphoneUrl = r.iphone_url || ""; S.payAt = Date.now(); }
+  // «Оплатить с iPhone»: страница перехода открывает оплату в Safari — во встроенном окне страница ЮKassa на iPhone бывает белой (KATE 30.12.2026)
+  function payHref(kind) { return (kind === "iphone" && S.iphoneUrl) || (kind && S.cardUrl) || S.payUrl; }
+  function payAgain(btn, kind) {  // кнопки экрана «Оплата открыта»
     var t = btn.textContent, oid = S.order; if (!oid) return;
     btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
     function back() { btn.disabled = false; btn.textContent = t; }
@@ -308,25 +318,25 @@
       back();
       if (r.paid) { paidAlready(oid); return; }
       if (!r.ok) { alert(r.error || "Не получилось. Попробуйте ещё раз."); return; }
-      setPay(r); doneButtons(true); openLink(card && S.cardUrl ? S.cardUrl : S.payUrl); watch();
+      setPay(r); doneButtons(true); openLink(payHref(kind)); watch();
     }).catch(function () {
-      back(); var old = card ? S.cardUrl : S.payUrl;  // до нашего сервера не достучались: ссылка моложе 50 минут ещё жива
+      back(); var old = payHref(kind);  // до нашего сервера не достучались: ссылка моложе 50 минут ещё жива
       if (old && Date.now() - S.payAt < 3000000) openLink(old); else alert("Нет связи с сервером. Попробуйте ещё раз.");
     });
   }
-  function payOrder(o, btn) {  // «Оплатить» прямо из «Ваших заказов»
-    btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
+  function payOrder(o, btn, iphone) {  // «Оплатить» прямо из «Ваших заказов»
+    var t = btn.textContent; btn.disabled = true; btn.textContent = "⏳ Открываем оплату…";
     payLink(o.id).then(function (r) {
-      btn.disabled = false; btn.textContent = "💳 Оплатить";
+      btn.disabled = false; btn.textContent = t;
       if (r.paid) { paidAlready(o.id); return; }
       if (!r.ok) { alert(r.error || "Не получилось. Попробуйте ещё раз."); return; }
       setPay(r); S.passDone = !!o.pass_given;
       $("done-icon").textContent = "💳"; $("done-title").textContent = "Оплата открыта";
       $("done-summary").textContent = "🧾 Заказ " + r.order_id + "\n" + o.services_ru.map(function (x) { return "• " + x; }).join("\n") + "\n💰 Итого: " + rub(r.price);
       if (r.test) { $("done-text").textContent = "Просмотр: оплата выключена."; doneButtons(false); show("s-done"); return; }
-      $("done-text").textContent = "Открыли оплату по СБП: на компьютере там QR-код, на телефоне — выбор банка. Картой — кнопка ниже. После оплаты вернётесь сюда сами, оплата подтвердится в течение минуты. Ссылка действует 1 час.";
-      doneButtons(true); show("s-done"); openLink(S.payUrl); watch();
-    }).catch(function () { btn.disabled = false; btn.textContent = "💳 Оплатить"; alert("Нет связи с сервером. Попробуйте ещё раз."); });
+      $("done-text").textContent = openedText(iphone);
+      doneButtons(true); show("s-done"); openLink(payHref(iphone && "iphone")); watch();
+    }).catch(function () { btn.disabled = false; btn.textContent = t; alert("Нет связи с сервером. Попробуйте ещё раз."); });
   }
   // --- что ждёт клиента по оплаченным заказам: паспорт для договора, выбор доставки — карточками вверху первого экрана ---
   var MY = [];
@@ -831,12 +841,13 @@
   $("offer").onclick = function (e) { e.preventDefault(); openLink(S.offer); };
   $("pay-later").onclick = function () { sendOrder(true); };
   $("pay").onclick = function () { sendOrder(false); };
-  function sendOrder(later) {
+  $("pay-iphone").onclick = function () { sendOrder(false, true); };
+  function sendOrder(later, iphone) {
     err("pay-error", "");
     var email = "";  // почту не спрашиваем: чек — на почту магазина (Сергей 03.12 и 04.12.2026)
     var promo = $("promo").value.trim();
     if (later) promo = "";
-    var b = later ? $("pay-later") : $("pay"); b.disabled = true; b.textContent = later ? "⏳ Сохраняем…" : promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
+    var b = $(later ? "pay-later" : iphone ? "pay-iphone" : "pay"), t = b.textContent; b.disabled = true; b.textContent = later ? "⏳ Сохраняем…" : promo ? "⏳ Проверяем промокод…" : "⏳ Создаём ссылку на оплату…";
     post("order", { order_id: S.order, services: S.picked, address: $("addr").value.trim(), phone: S.phone, email: email,
                     project_code: $("project_code").value.trim(), project_org: $("project_org").value.trim(),
                     project_date: $("project_date").value, works_start: $("works_start").value, works_end: $("works_end").value, works_now: $("works_now").value === "1",
@@ -844,7 +855,7 @@
                     pass_from: S.passFrom || "", later: later })
     .then(function (r) { if (r.order_id) S.order = r.order_id; return askPay(r, 2); })
     .then(function (r) {
-      b.disabled = false; summary(); $("pay-later").textContent = "📝 Сохранить, оплачу позже";
+      b.disabled = false; b.textContent = t; summary();
       if (r.paid) { paidAlready(r.order_id); return; }
       if (!r.ok) {
         err("pay-error", r.error || "Не получилось. Попробуйте ещё раз.");
@@ -868,22 +879,24 @@
         doneButtons(false);
       } else {
         $("done-text").textContent = (r.again ? "Этот заказ уже создан — даём ту же ссылку. " : "")
-          + "Открыли оплату по СБП: на компьютере там QR-код, на телефоне — выбор банка. Картой — кнопка ниже. После оплаты вернётесь сюда сами, оплата подтвердится в течение минуты. Ссылка действует 1 час.";
-        openLink(S.payUrl); watch();
+          + openedText(iphone);
+        openLink(payHref(iphone && "iphone")); watch();
       }
       show("s-done");
-    }).catch(function () { b.disabled = false; summary(); $("pay-later").textContent = "📝 Сохранить, оплачу позже"; err("pay-error", "Нет связи с сервером. Попробуйте ещё раз."); });
+    }).catch(function () { b.disabled = false; b.textContent = t; summary(); err("pay-error", "Нет связи с сервером. Попробуйте ещё раз."); });
   }
-  $("pay-again").onclick = function () { payAgain($("pay-again"), false); };
+  $("pay-again").onclick = function () { payAgain($("pay-again"), ""); };
   // «Вернуться в чат» — точно в чат с ботом «Ввода», а не туда, где Telegram был до приложения (задание KATE 04.12.2026)
   function toBot() {
     try { if (TG) { TG.openTelegramLink("https://t.me/" + (S.bot || "vvod_spb_bot")); TG.close(); return; } if (MX) { MX.openMaxLink(MAX_BOT); MX.close(); return; } } catch (e) {}
     window.open("https://t.me/" + (S.bot || "vvod_spb_bot"), "_blank");
   }
   $("close").onclick = function () { try { if (TG) { TG.close(); return; } if (MX) { MX.close(); return; } } catch (e) {} toBot(); };
-  $("pay-card").onclick = function () { payAgain($("pay-card"), true); };
+  $("pay-card").onclick = function () { payAgain($("pay-card"), "card"); };
+  $("done-iphone").onclick = function () { payAgain($("done-iphone"), "iphone"); };
   $("to-home").onclick = function () { clearInterval(timer); loadMy(); show("s-svc"); };
-  function doneButtons(pay) { $("pay-again").classList.toggle("hidden", !pay || !S.payUrl); $("pay-card").classList.toggle("hidden", !pay || !S.cardUrl); }
+  function doneButtons(pay) { $("pay-again").classList.toggle("hidden", !pay || !S.payUrl); $("pay-card").classList.toggle("hidden", !pay || !S.cardUrl);
+    $("done-iphone").classList.toggle("hidden", !pay || !S.iphoneUrl); $("iphone-line").classList.toggle("hidden", !pay || !S.iphoneUrl); }
   Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) { b.onclick = function () { show(b.getAttribute("data-back")); }; });
 
   function orderClosed() {  // заказ оплачен или сохранён: следующий — новый, паспорт можно взять из этого
@@ -1186,7 +1199,7 @@
     // вошёл по ссылке мимо «Старт» (карточка через @, ссылки соседей): просим разрешить боту писать — иначе ни оплата, ни документы до него не дойдут
     if (TG && sp && !/^o-/.test(sp) && TG.requestWriteAccess) { try { TG.requestWriteAccess(function (ok) { ev("click", ok ? "разрешил боту писать" : "не разрешил боту писать"); }); } catch (e) {} }
     if (/^o-V-\d{6}-\d{2,3}$/.test(sp)) {  // вернулся со страницы оплаты (back.html): сразу к заказу
-      S.order = sp.slice(2); S.payUrl = S.cardUrl = ""; doneButtons(false);
+      S.order = sp.slice(2); S.payUrl = S.cardUrl = S.iphoneUrl = ""; doneButtons(false);
       $("done-icon").textContent = "⏳"; $("done-title").textContent = "Проверяем оплату";
       $("done-text").textContent = "Заказ " + S.order + ". Оплата подтверждается в течение минуты — эта страница обновится сама.";
       $("done-summary").textContent = ""; show("s-done"); watch();
